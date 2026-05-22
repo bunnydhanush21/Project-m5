@@ -450,6 +450,7 @@ class EventEngine:
                 )
 
                 if signals:
+                    logger.info("SignalGen: Pushing %d signals to signal_queue", len(signals))
                     self._queue_put_nowait(self.signal_queue, signals, "signal")
 
                 self.market_data_queue.task_done()
@@ -476,9 +477,11 @@ class EventEngine:
                 continue
 
             t0 = time.perf_counter_ns()
+            logger.info("ExecutionTask: Received %d signals from queue", len(signals))
             try:
                 for sig in signals:
                     if sig["action"] not in ("BUY", "SELL"):
+                        logger.debug("ExecutionTask: Skipping signal with action=%s", sig.get("action"))
                         continue
 
                     # ── QIS Quantitative Gate ──
@@ -548,6 +551,7 @@ class EventEngine:
                             continue
 
                     # ── FIRE ORDER ──
+                    logger.info("ExecutionTask: Firing %s order for %s, amount=%.4f, price=%.5f", action, asset, amount, price)
                     if is_buy:
                         order = await self.exchange.place_buy_order(
                             asset, amount, sl=sl_price, tp=tp_price
@@ -557,6 +561,7 @@ class EventEngine:
                             asset, amount, sl=sl_price, tp=tp_price
                         )
 
+                    logger.info("ExecutionTask: Order result = %s", order)
                     self.latency.record(self.latency.execution_us, t0)
                     exec_us = self.latency.execution_us[-1] if self.latency.execution_us else 0
 

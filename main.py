@@ -47,6 +47,10 @@ BANNER = r"""
 def main():
     print(BANNER)
 
+    # ── Unify Asyncio Loop ──
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     parser = argparse.ArgumentParser(description="AI Bravo — ATLAS-Powered Trading Agent")
     parser.add_argument("--mode",     type=str, default=None)
     parser.add_argument("--assets",   type=str, nargs="+", required=False)
@@ -90,6 +94,8 @@ def main():
         risk_mgr = PropFirmRiskManager(exchange, firm_override=firm_override)
         risk_singleton.risk_mgr = risk_mgr
         logging.info(f"Prop firm rules loaded: {risk_mgr.firm_name}")
+
+        mt5_singleton.loop = loop
 
         # Start dashboard in a background thread (non-blocking)
         from dashboard.server import start_app
@@ -222,7 +228,7 @@ def main():
         mt5_singleton.engine = engine  # Dashboard reads this
 
     try:
-        asyncio.run(engine.run())
+        loop.run_until_complete(engine.run())
     except KeyboardInterrupt:
         logging.info("AI Bravo shut down by user.")
     finally:

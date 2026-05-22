@@ -193,14 +193,15 @@ def api_candles(symbol):
     backend_interval = tf_map.get(interval, "5m")
     
     exchange = mt5_singleton.exchange
-    if not exchange:
-        return jsonify({"error": "Exchange disconnected"}), 503
+    main_loop = mt5_singleton.loop
+    if not exchange or not main_loop:
+        return jsonify({"error": "Exchange disconnected or loop not available"}), 503
     try:
         import asyncio
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        candles = loop.run_until_complete(exchange.get_candles(symbol, backend_interval, 150))
-        loop.close()
+        future = asyncio.run_coroutine_threadsafe(
+            exchange.get_candles(symbol, backend_interval, 150), main_loop
+        )
+        candles = future.result(timeout=10)
         return jsonify(candles)
     except Exception as e:
         log.error("Failed to fetch candles for %s: %s", symbol, e)
@@ -214,8 +215,9 @@ def api_execute():
         return jsonify({}), 200
         
     exchange = mt5_singleton.exchange
-    if exchange is None:
-        return jsonify({"status": "error", "message": "Exchange not connected"}), 503
+    main_loop = mt5_singleton.loop
+    if exchange is None or main_loop is None:
+        return jsonify({"status": "error", "message": "Exchange not connected or loop not available"}), 503
 
     data = (request.get_json(force=True) or {})
     action = data.get("action", "").upper()
@@ -230,15 +232,12 @@ def api_execute():
     for attempt in range(1, 4):
         try:
             import asyncio
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            
             if action == "BUY":
-                result = loop.run_until_complete(exchange.place_buy_order(symbol, lot))
+                future = asyncio.run_coroutine_threadsafe(exchange.place_buy_order(symbol, lot), main_loop)
             else:
-                result = loop.run_until_complete(exchange.place_sell_order(symbol, lot))
+                future = asyncio.run_coroutine_threadsafe(exchange.place_sell_order(symbol, lot), main_loop)
                 
-            loop.close()
+            result = future.result(timeout=15)
             activity_log.appendleft(f"🟢 Manual: {action} {lot} {symbol} triggered (Attempt {attempt})")
             socketio.emit("toast", {"msg": f"Executed {action} {lot}", "type": "ok"})
             return jsonify({"status": "ok", "result": result})
@@ -257,8 +256,9 @@ def api_order():
         return jsonify({}), 200
         
     exchange = mt5_singleton.exchange
-    if exchange is None:
-        return jsonify({"status": "error", "message": "Exchange not connected"}), 503
+    main_loop = mt5_singleton.loop
+    if exchange is None or main_loop is None:
+        return jsonify({"status": "error", "message": "Exchange not connected or loop not available"}), 503
 
     data   = (request.get_json(force=True) or {})
     action = data.get("action", "").upper()
@@ -267,10 +267,8 @@ def api_order():
 
     try:
         import asyncio
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        result = loop.run_until_complete(exchange.close_all_positions())
-        loop.close()
+        future = asyncio.run_coroutine_threadsafe(exchange.close_all_positions(), main_loop)
+        result = future.result(timeout=15)
         
         activity_log.appendleft("🔴 Manual: Close All Positions triggered")
         socketio.emit("toast", {"msg": "Closing all positions…", "type": "warn"})
@@ -329,31 +327,34 @@ def api_control():
         ticket = data.get("ticket")
         portion = float(data.get("portion", 1.0))
         exchange = mt5_singleton.exchange
-        if not exchange or not ticket:
-            return jsonify({"status": "error", "message": "Exchange not connected or no ticket"}), 400
+        main_loop = mt5_singleton.loop
+        if not exchange or not main_loop or not ticket:
+            return jsonify({"status": "error", "message": "Exchange not connected, loop not available, or no ticket"}), 400
         
         try:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            
+            import asyncio
             # Use position manager or exchange directly
             if portion < 1.0:
                 # Find position lots
-                pos_info = loop.run_until_complete(exchange.get_user_state())
+                future = asyncio.run_coroutine_threadsafe(exchange.get_user_state(), main_loop)
+                pos_info = future.result(timeout=10)
                 pos = next((p for p in pos_info.get("positions", []) if p["ticket"] == ticket), None)
                 if pos:
                     lots = round(float(pos.get("volume", pos.get("lots", 0))) * portion, 2)
                     if lots > 0:
-                        loop.run_until_complete(exchange.close_partial(ticket, lots))
+                        future_close = asyncio.run_coroutine_threadsafe(exchange.close_partial(ticket, lots), main_loop)
+                        future_close.result(timeout=15)
             else:
-                # Assuming exchange has close_position or we can just send an order
-                loop.run_until_complete(exchange.close_all_positions()) # Fallback if no individual close
-                # Wait, exchange should have close_position. Let's assume it does. 
-                # Actually, MT5 API usually needs a full order or we use close_all_positions.
-                # I'll just use close_partial with full lots if close_position isn't available.
-                # Actually, BravoMT5 has `close_position(ticket)` ?
-                pass # Wait I need to check BravoMT5 API
-            loop.close()
+                # Use close_partial with full lots if close_position isn't available.
+                # First fetch volume
+                future = asyncio.run_coroutine_threadsafe(exchange.get_user_state(), main_loop)
+                pos_info = future.result(timeout=10)
+                pos = next((p for p in pos_info.get("positions", []) if p["ticket"] == ticket), None)
+                if pos:
+                    lots = float(pos.get("volume", pos.get("lots", 0)))
+                    future_close = asyncio.run_coroutine_threadsafe(exchange.close_partial(ticket, lots), main_loop)
+                    future_close.result(timeout=15)
+
             activity_log.appendleft(f"🔴 Manual: Closed position #{ticket}")
             socketio.emit("toast", {"msg": f"Position {ticket} closed", "type": "ok"})
             return jsonify({"status": "ok"})
@@ -455,4 +456,4 @@ def start_app():
     host = os.getenv("DASHBOARD_HOST", "0.0.0.0")
     port = int(os.getenv("DASHBOARD_PORT", "5000"))
     log.info("🚀 Dashboard → http://%s:%s", host, port)
-    socketio.run(app, host=host, port=port, use_reloader=False, log_output=False)
+    socketio.run(app, host=host, port=port, use_reloader=False, log_output=False, allow_unsafe_werkzeug=True)

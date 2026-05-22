@@ -3,7 +3,7 @@ import json
 import asyncio
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
-from trading.mt5_api import BravoMT5
+import aiohttp
 
 load_dotenv()
 
@@ -32,107 +32,94 @@ async def main():
     # For now, we stick to OpenAI client pointing to OpenAI.
     client = AsyncOpenAI(api_key=api_key)
     
-    # Initialize exchange
-    exchange = BravoMT5()
-    info = exchange.connect()
+    # Connect to main engine via dashboard API
+    DASHBOARD_URL = "http://localhost:5000"
     
     print("\n" + "="*50)
     print("🤖 TEXT-BASED TRADING AGENT")
     print("="*50)
-    print(f"Connected to: {info.get('account_name', 'Unknown')}")
-    print(f"Balance: ${info.get('balance', 0):.2f}")
-    print("Enter your trade command natively (e.g., 'Buy EURUSD risk 2% with 20 pip SL').")
-    print("Type 'exit' to quit.")
-    print("="*50 + "\n")
 
-    while True:
+    async with aiohttp.ClientSession() as session:
         try:
-            cmd = input("Agent> ")
-        except (KeyboardInterrupt, EOFError):
-            break
-            
-        if cmd.lower() in ['exit', 'quit']:
-            break
-        if not cmd.strip():
-            continue
-            
-        print("Thinking...")
-        try:
-            response = await client.chat.completions.create(
-                model="gpt-4o",  # or gpt-3.5-turbo
-                messages=[
-                    {"role": "system", "content": PROMPT},
-                    {"role": "user", "content": cmd}
-                ],
-                temperature=0.0
-            )
-            content = response.choices[0].message.content.strip()
-            
-            # Clean markdown if present
-            if content.startswith("```json"):
-                content = content[7:-3]
-            elif content.startswith("```"):
-                content = content[3:-3]
-                
-            data = json.loads(content)
-            action = data.get("action")
-            symbol = data.get("symbol")
-            risk_pct = float(data.get("risk_pct", 0.01))
-            sl_pips = float(data.get("sl_pips", 10.0))
-            tp_pips = float(data.get("tp_pips", 0.0))
-            
-            print(f"Parsed Intent -> Action: {action} | Symbol: {symbol} | Risk: {risk_pct*100}% | SL: {sl_pips} pips | TP: {tp_pips} pips")
-            
-            if action == "CLOSE_ALL":
-                print("Closing all positions...")
-                await exchange.close_all_positions()
-                print("Done.")
-                continue
-            
-            if action == "CANCEL_ALL":
-                print("Canceling all pending orders...")
-                await exchange.cancel_all_pending_orders()
-                print("Done.")
-                continue
-
-            if action in ["BUY", "SELL"] and symbol:
-                # 1. Calculate lot size based on risk and balance
-                lot_size = exchange.calculate_lot_size(symbol, sl_pips, risk_pct)
-                
-                # 2. Get current price to calculate SL/TP absolute prices
-                price = await exchange.get_current_price(symbol)
-                if not price:
-                    print(f"Error: Could not fetch price for {symbol}.")
-                    continue
-                    
-                # Basic pip multiplier: 0.0001 for typical forex (price < 50), else 1.0 (indices)
-                pip_multiplier = 0.0001 if price < 50 else 1.0
-                
-                sl_dist = sl_pips * pip_multiplier
-                tp_dist = tp_pips * pip_multiplier
-                
-                sl_price = 0.0
-                tp_price = 0.0
-                
-                if action == "BUY":
-                    sl_price = price - sl_dist if sl_dist else 0.0
-                    tp_price = price + tp_dist if tp_dist else 0.0
-                    print(f"Executing BUY: {lot_size} lots {symbol} @ ~{price:.5f} | SL: {sl_price:.5f} | TP: {tp_price:.5f}")
-                    res = await exchange.place_buy_order(symbol, lot_size, sl_price, tp_price)
-                    print(f"Result: {res}")
-                
-                elif action == "SELL":
-                    sl_price = price + sl_dist if sl_dist else 0.0
-                    tp_price = price - tp_dist if tp_dist else 0.0
-                    print(f"Executing SELL: {lot_size} lots {symbol} @ ~{price:.5f} | SL: {sl_price:.5f} | TP: {tp_price:.5f}")
-                    res = await exchange.place_sell_order(symbol, lot_size, sl_price, tp_price)
-                    print(f"Result: {res}")
-
-            else:
-                print(f"Action '{action}' requires a symbol, but none was understood.")
-                
+            async with session.get(f"{DASHBOARD_URL}/api/state") as resp:
+                if resp.status == 200:
+                    state = await resp.json()
+                    user_state = state.get("user_state", {})
+                    print(f"Connected to Engine. Balance: ${user_state.get('balance', 0):.2f}")
+                else:
+                    print("Could not fetch state from dashboard. Make sure main.py is running.")
         except Exception as e:
-            print(f"Error processing command: {e}")
+             print(f"Could not connect to dashboard: {e}. Make sure main.py is running.")
+             return
+
+        print("Enter your trade command natively (e.g., 'Buy EURUSD risk 2% with 20 pip SL').")
+        print("Type 'exit' to quit.")
+        print("="*50 + "\n")
+
+        while True:
+            try:
+                cmd = input("Agent> ")
+            except (KeyboardInterrupt, EOFError):
+                break
+            
+            if cmd.lower() in ['exit', 'quit']:
+                break
+            if not cmd.strip():
+                continue
+                
+            print("Thinking...")
+            try:
+                response = await client.chat.completions.create(
+                    model="gpt-4o",  # or gpt-3.5-turbo
+                    messages=[
+                        {"role": "system", "content": PROMPT},
+                        {"role": "user", "content": cmd}
+                    ],
+                    temperature=0.0
+                )
+                content = response.choices[0].message.content.strip()
+                
+                # Clean markdown if present
+                if content.startswith("```json"):
+                    content = content[7:-3]
+                elif content.startswith("```"):
+                    content = content[3:-3]
+
+                data = json.loads(content)
+                action = data.get("action")
+                symbol = data.get("symbol")
+                risk_pct = float(data.get("risk_pct", 0.01))
+                sl_pips = float(data.get("sl_pips", 10.0))
+                tp_pips = float(data.get("tp_pips", 0.0))
+                
+                print(f"Parsed Intent -> Action: {action} | Symbol: {symbol} | Risk: {risk_pct*100}% | SL: {sl_pips} pips | TP: {tp_pips} pips")
+                
+                if action == "CLOSE_ALL":
+                    print("Closing all positions...")
+                    async with session.post(f"{DASHBOARD_URL}/api/order", json={"action": "CLOSE_ALL"}) as resp:
+                        print("Done:", await resp.json())
+                    continue
+                
+                if action == "CANCEL_ALL":
+                    print("CANCEL_ALL currently not supported via dashboard API.")
+                    continue
+
+                if action in ["BUY", "SELL"] and symbol:
+                    # We simply delegate to the execute endpoint, which uses 0.01 fixed size for manual execution currently.
+                    # Since risk based sizing requires deeper hooks, we will just use 0.01 lot for now for safety.
+                    print(f"Executing {action} {symbol}...")
+                    async with session.post(f"{DASHBOARD_URL}/api/execute", json={
+                        "action": action,
+                        "symbol": symbol,
+                        "lot": 0.01 # Safe fixed lot
+                    }) as resp:
+                        res = await resp.json()
+                        print(f"Result: {res}")
+                else:
+                    print(f"Action '{action}' requires a symbol, but none was understood.")
+
+            except Exception as e:
+                print(f"Error processing command: {e}")
 
 if __name__ == "__main__":
     # Workaround for Windows/Mac asyncio issues if any

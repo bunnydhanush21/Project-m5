@@ -403,15 +403,21 @@ class BravoMT5:
 
     async def place_buy_order(self, symbol: str, volume: float,
                               sl: float = 0, tp: float = 0) -> dict:
+        log.info("MT5_API: place_buy_order called for %s, vol=%.2f, use_bridge=%s", symbol, volume, self.use_bridge)
         if self.use_bridge:
             order = {"action": "BUY", "symbol": symbol, "volume": volume,
                      "sl": sl, "tp": tp}
             self.bridge_data["orders_to_execute"].append(order)
-            log.info("Bridge queued BUY %s vol=%.2f sl=%.5f tp=%.5f", symbol, volume, sl, tp)
+            log.info("MT5_API: Bridge queued BUY %s vol=%.2f sl=%.5f tp=%.5f", symbol, volume, sl, tp)
             return {"status": "ok", "message": "Queued for bridge"}
+
+        if mt5 is None:
+            log.error("MT5_API: MT5 not imported/connected and use_bridge is False.")
+            return {"status": "error", "message": "MT5 not native and no bridge"}
 
         tick = mt5.symbol_info_tick(symbol)
         if not tick:
+            log.warning("MT5_API: No tick info found for %s", symbol)
             return {"status": "error", "message": f"No tick for {symbol}"}
 
         request = {
@@ -429,22 +435,29 @@ class BravoMT5:
         }
         result = mt5.order_send(request)
         if result and result.retcode == mt5.TRADE_RETCODE_DONE:
+            log.info("MT5_API: Native BUY order successful. Ticket: %s", result.order)
             return {"status": "ok", "ticket": result.order}
         err = result.comment if result else mt5.last_error()
-        log.error("BUY order failed: %s", err)
+        log.error("MT5_API: Native BUY order failed: %s", err)
         return {"status": "error", "message": str(err)}
 
     async def place_sell_order(self, symbol: str, volume: float,
                                sl: float = 0, tp: float = 0) -> dict:
+        log.info("MT5_API: place_sell_order called for %s, vol=%.2f, use_bridge=%s", symbol, volume, self.use_bridge)
         if self.use_bridge:
             order = {"action": "SELL", "symbol": symbol, "volume": volume,
                      "sl": sl, "tp": tp}
             self.bridge_data["orders_to_execute"].append(order)
-            log.info("Bridge queued SELL %s vol=%.2f sl=%.5f tp=%.5f", symbol, volume, sl, tp)
+            log.info("MT5_API: Bridge queued SELL %s vol=%.2f sl=%.5f tp=%.5f", symbol, volume, sl, tp)
             return {"status": "ok", "message": "Queued for bridge"}
+
+        if mt5 is None:
+            log.error("MT5_API: MT5 not imported/connected and use_bridge is False.")
+            return {"status": "error", "message": "MT5 not native and no bridge"}
 
         tick = mt5.symbol_info_tick(symbol)
         if not tick:
+            log.warning("MT5_API: No tick info found for %s", symbol)
             return {"status": "error", "message": f"No tick for {symbol}"}
 
         request = {
@@ -462,9 +475,10 @@ class BravoMT5:
         }
         result = mt5.order_send(request)
         if result and result.retcode == mt5.TRADE_RETCODE_DONE:
+            log.info("MT5_API: Native SELL order successful. Ticket: %s", result.order)
             return {"status": "ok", "ticket": result.order}
         err = result.comment if result else mt5.last_error()
-        log.error("SELL order failed: %s", err)
+        log.error("MT5_API: Native SELL order failed: %s", err)
         return {"status": "error", "message": str(err)}
 
     async def modify_position(self, ticket: int, sl: float = 0, tp: float = 0) -> dict:
