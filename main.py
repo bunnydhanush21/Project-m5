@@ -69,21 +69,35 @@ def main():
     provider = args.provider or os.getenv("LLM_PROVIDER", "openai")
     model    = args.model    or os.getenv("LLM_MODEL")
 
-    risk_mgr = None
-    exchange  = None
-
-    # ── Trading Modes ──
+    # ── Account Management & Rules ──
+    from core.account_manager import AccountManager
     from trading.ctrader_client import CTraderExchange
-    import trading.risk_instance as risk_singleton
-    from risk.prop_firm_rules import PropFirmRiskManager
 
+    account_manager = AccountManager()
+
+    # Initialize a default cTrader account
+    default_config = {
+        "broker_type": "CTRADER",
+        "client_id": os.getenv("CTRADER_CLIENT_ID"),
+        "client_secret": os.getenv("CTRADER_CLIENT_SECRET"),
+        "account_id": os.getenv("CTRADER_ACCOUNT_ID"),
+        "access_token": os.getenv("CTRADER_ACCESS_TOKEN"),
+    }
+
+    # A generic strict prop-firm profile
+    default_profile = {
+        "name": "Strict Prop Firm",
+        "risk_rules": {"daily_loss_limit_pct": 5.0, "max_drawdown_pct": 10.0, "max_risk_per_trade_pct": 1.0},
+        "trading_rules": {"allowed_symbols": ["EURUSD", "GBPUSD", "XAUUSD"], "max_lot_size": 10.0},
+        "ai_rules": {"min_confidence_score": 60}
+    }
+
+    account_manager.add_account("default", default_config, default_profile)
+    account_manager.connect_all()
+
+    # Provide backward compatibility for endpoints requiring a single exchange object
     exchange = CTraderExchange()
-    account_info = exchange.connect()
-    logging.info("━━━ CTRADER OPEN API ACTIVE ━━━")
-
-    firm_override = args.firm or CONFIG.get("prop_firm", "fundingpips")
-    risk_mgr = PropFirmRiskManager(exchange, firm_override=firm_override)
-    risk_singleton.risk_mgr = risk_mgr
+    risk_mgr = None
 
     # ── AI Models ──
     atlas = ATLASStrategy(provider=provider, model=model)
@@ -141,15 +155,6 @@ def main():
     equity_monitor    = EquityMonitor(memory)
     model_monitor     = ModelMonitor(memory)
 
-    # Re-init risk_mgr with news_brain now available (FundingPips needs it)
-    if risk_mgr is not None:
-        try:
-            from risk.prop_firm_rules import PropFirmRiskManager as _PFR
-            risk_mgr = _PFR(exchange, firm_override=firm_override, news_brain=news_brain)
-            import trading.risk_instance as risk_singleton
-            risk_singleton.risk_mgr = risk_mgr
-        except Exception as exc:
-            logging.warning("Risk mgr news_brain re-init failed: %s", exc)
     event_log         = EventLog()
     
     heartbeat_sys     = Heartbeat(
@@ -202,8 +207,8 @@ def main():
         model_monitor=model_monitor
     )
 
-    # Engine exposed for direct access if needed
-    pass
+    # Attach the AccountManager explicitly
+    engine.account_manager = account_manager
 
     async def boot():
         tasks = [asyncio.create_task(engine.run(), name="Engine")]

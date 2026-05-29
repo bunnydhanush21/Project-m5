@@ -70,6 +70,37 @@ CREATE TABLE IF NOT EXISTS daily_summaries (
     created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- ── Accounts ───────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS accounts (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name            VARCHAR(100) NOT NULL,
+    broker_type     VARCHAR(20) DEFAULT 'CTRADER',
+    credentials     JSONB,
+    rule_profile_id UUID,
+    is_active       BOOLEAN DEFAULT TRUE,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── Rule Profiles ──────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS rule_profiles (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name            VARCHAR(100) NOT NULL,
+    description     TEXT,
+    rules_json      JSONB NOT NULL,
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── Rule Violations ────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS rule_violations (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    account_id      UUID REFERENCES accounts(id),
+    signal_data     JSONB,
+    violated_rule   VARCHAR(100),
+    reason          TEXT,
+    ts              TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ── Signal Log ─────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS signal_log (
     id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
