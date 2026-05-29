@@ -10,14 +10,14 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      - BRAVO_MODE=mt5
+      - BRAVO_MODE=ctrader
     ports:
       - "8000:8000"
     volumes:
       - ./data:/app/data
     networks:
       - bravo_net
-    command: python main.py --mode mt5
+    command: python main.py --mode ctrader
 
   # ─── Next.js Dashboard Frontend ────────────────────────────────
   dashboard:

@@ -2,7 +2,7 @@
 AI Bravo — MCP Server with Rust-Accelerated Tools
 
 Extended MCP server that adds Rust-powered high-speed tools alongside
-the existing Python-based MT5 tools. CLI and LLM clients get access to
+the existing Python-based cTrader tools. CLI and LLM clients get access to
 sub-microsecond indicator calculations and market analysis.
 """
 
@@ -24,7 +24,7 @@ except ImportError:
 
 
 def setup_mcp(exchange_instance):
-    mcp = FastMCP("AIBravo-MT5")
+    mcp = FastMCP("AIBravo-cTrader")
 
     # ── Existing Python Tools (unchanged) ──
 

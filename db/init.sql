@@ -1,5 +1,5 @@
 -- AI Bravo PostgreSQL Schema
--- FundingPips MT5 Trading System
+-- FundingPips cTrader Trading System
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 

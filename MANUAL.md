@@ -65,14 +65,14 @@ AI Bravo needs to know how to connect to the internet, talk to the AI, and talk 
 ### Step B: Starting the Bot
 Open your computer's terminal (Command Prompt on Windows, Terminal on Mac) and run the following command:
 ```bash
-python3 main.py --mode mt5 --mcp
+python3 main.py --mode ctrader --mcp
 ```
 > **What this does:**
 > * `main.py` starts the bot.
-> * `--mode mt5` tells it to connect to your trading terminal.
+> * `--mode ctrader` tells it to connect to your trading terminal.
 > * `--mcp` turns on the chat line so you can talk to it later.
 
-*Note: If you run this on a Mac or Linux computer, the bot will say: `"MT5 terminal not detected. Entering Simulation Mode."` This is a **completely safe paper-trading playground** where no real money is used.*
+*Note: If you run this on a Mac or Linux computer, the bot will say: `"cTrader terminal not detected. Entering Simulation Mode."` This is a **completely safe paper-trading playground** where no real money is used.*
 
 ---
 
@@ -100,7 +100,7 @@ Once the bot is running, you can watch it visually.
 Thanks to the Model Context Protocol (MCP), you can chat with your trading bot just like you would text a human assistant. We use a companion app called **Hermes** for this.
 
 ### How to use it:
-1. Make sure your main bot is running (`python3 main.py --mode mt5 --mcp`).
+1. Make sure your main bot is running (`python3 main.py --mode ctrader --mcp`).
 2. Open a new terminal window in the same folder and type:
    ```bash
    hermes
@@ -154,7 +154,7 @@ The system downloads the last year of price data, pretends to trade on every can
 **A**: If you are running on a Mac or a Linux computer, the official MetaTrader 5 software cannot run directly. AI Bravo automatically switches to Simulation Mode so you can safely test the bot. To trade with real money, you must run this on a Windows computer where MetaTrader 5 is installed, or set up a remote Windows server.
 
 ### Q: The dashboard at `http://localhost:3000` is showing a blank screen.
-**A**: Make sure you started the backend server first in your other terminal window (`python3 main.py --mode mt5`). The dashboard needs the backend to load its data.
+**A**: Make sure you started the backend server first in your other terminal window (`python3 main.py --mode ctrader`). The dashboard needs the backend to load its data.
 
 ### Q: Can I run this with a Demo Broker account?
 **A**: Yes! In fact, we highly recommend running it on a Demo account for at least a week before using live funds. Just enter your Demo account credentials in the `.env` file.

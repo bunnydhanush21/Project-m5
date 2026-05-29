@@ -27,6 +27,7 @@ export interface BackendState {
     reasoning?: string;
   };
   news_events?: any[];
+  heartbeat?: any;
 }
 
 const defaultState: BackendState = {

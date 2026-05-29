@@ -6,6 +6,7 @@ import { LivePositions } from './LivePositions';
 import { FastExecutionPanel } from '@/components/markets/FastExecutionPanel';
 import TelegramFeed from '@/components/telegram/TelegramFeed';
 import RiskMonitor from '@/components/risk/RiskMonitor';
+import { SystemHealth } from './SystemHealth';
 import { Card } from '@/components/ui/Card';
 import { useBackend } from '@/lib/BackendContext';
 
@@ -75,8 +76,9 @@ export function DashboardModule() {
             <RecentTrades />
           </div>
         </div>
-        <div className="xl:col-span-1">
+        <div className="xl:col-span-1 flex flex-col gap-4">
           <TelegramFeed />
+          <SystemHealth />
         </div>
       </div>
 

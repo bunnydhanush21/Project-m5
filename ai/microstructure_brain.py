@@ -1,7 +1,7 @@
 """
 AI Bravo — Microstructure Brain
 Analyzes order book imbalances and market microstructure using
-real tick data from the exchange (MT5 or HyperLiquid).
+real tick data from the exchange (cTrader or HyperLiquid).
 """
 
 import asyncio
@@ -18,7 +18,7 @@ class MicrostructureBrain:
     Detects extreme order book imbalances and spread anomalies
     to identify liquidity grabs and micro-scalping opportunities.
 
-    Works with both MT5 (native tick data) and HyperLiquid (L2 book).
+    Works with both cTrader (native tick data) and HyperLiquid (L2 book).
     """
 
     # Imbalance thresholds
@@ -34,7 +34,7 @@ class MicrostructureBrain:
         log.info("🧠 MicrostructureBrain initialized.")
 
     def set_exchange(self, exchange):
-        """Set the exchange adapter (MT5 or HyperLiquid)."""
+        """Set the exchange adapter (cTrader or HyperLiquid)."""
         self._exchange = exchange
 
     async def _analyze_tick_data(self, asset: str) -> dict:

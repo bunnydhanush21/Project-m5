@@ -101,7 +101,7 @@ class EventEngine:
         self.ensemble = ensemble
         self.risk_mgr = risk_mgr
         self.args = args
-        self.is_mt5 = risk_mgr is not None
+        self.is_ctrader = risk_mgr is not None
 
         # ── AI Intelligence Subsystems ──
         self.memory = memory
@@ -360,7 +360,7 @@ class EventEngine:
             }
             await self.position_manager.manage_all(self._current_prices, atrs)
 
-        if self.is_mt5:
+        if self.is_ctrader:
             risk_status = await self.risk_mgr.check_and_enforce()
             if "HALT" in risk_status or "BLOWN" in risk_status:
                 return
@@ -474,7 +474,7 @@ class EventEngine:
             )
             sl_dist = abs(price - sl_price)
 
-            if self.is_mt5:
+            if self.is_ctrader:
                 # Pip calculation: JPY pairs use 0.01, forex uses 0.0001, others use raw distance
                 if price < 50:
                     pip_size = 0.01 if "JPY" in asset else 0.0001
@@ -513,7 +513,7 @@ class EventEngine:
             self._current_prices[asset] = price
             t0_order = time.perf_counter_ns()
             try:
-                if self.is_mt5:
+                if self.is_ctrader:
                     if is_buy:
                         order = await self.exchange.place_buy_order(asset, amount, sl=sl_price, tp=tp_price)
                     else:
@@ -534,7 +534,7 @@ class EventEngine:
                     "✅ %s %s %.4f @ %.5f | SL=%.5f TP=%.5f | %dμs",
                     action, asset, amount, price, sl_price, tp_price, int(exec_us)
                 )
-                if self.is_mt5:
+                if self.is_ctrader:
                     self.risk_mgr.register_trade(asset, amount)
             else:
                 logger.warning(
@@ -565,7 +565,7 @@ class EventEngine:
             )
 
         # 5. Process Telegram Queued Signals
-        if self.is_mt5 and self.active_brains.get("telegram"):
+        if self.is_ctrader and self.active_brains.get("telegram"):
             await self._process_telegram_signals(balance)
 
     async def _fetch_asset(self, asset: str) -> Optional[dict]:

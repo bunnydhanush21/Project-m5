@@ -63,7 +63,7 @@ export function FastExecutionPanel() {
       <div className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">Millisecond Fast Execution</h2>
-          <p className="text-sm text-slate-400 mt-1">Ultra-low latency terminal directly connected to MT5</p>
+          <p className="text-sm text-slate-400 mt-1">Ultra-low latency terminal directly connected to cTrader</p>
         </div>
         
         <div className="flex items-center space-x-3 bg-background p-2 rounded-lg border border-card-border">
