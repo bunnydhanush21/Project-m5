@@ -39,9 +39,20 @@ class TelegramAnalyzer:
             ''', (confidence, ai_rating, status, signal_id))
             conn.commit()
 
+    def _is_spam(self, content: str) -> bool:
+        """Heuristic spam filter to drop obvious junk before MLX overhead."""
+        spam_keywords = ["vip", "join now", "link in bio", "100% win rate", "guaranteed", "promo", "discount"]
+        content_lower = content.lower()
+        return any(kw in content_lower for kw in spam_keywords)
+
     async def analyze_signal(self, signal: dict):
-        asset = signal["asset"]
-        action = signal["action"]
+        raw_content = signal.get('raw_content', '')
+        if self._is_spam(raw_content):
+            log.warning(f"Signal {signal['id']} flagged as SPAM. Dropping.")
+            return {"confidence": 0, "reasoning": "Detected as promotional spam.", "recommendation": "REJECT"}
+
+        asset = signal.get("asset", "UNKNOWN")
+        action = signal.get("action", "UNKNOWN")
         sl = signal.get("sl")
         tp = signal.get("tp")
         signal_type = signal.get("signal_type", "ENTRY")
@@ -52,7 +63,7 @@ class TelegramAnalyzer:
         price = await self.ctrader.get_current_price(asset)
         
         prompt = f"""
-You are evaluating a third-party Telegram trading signal. Do NOT trust it blindly.
+You are an expert quantitative analyst filtering Telegram signals.
 Signal Type: {signal_type}
 Asset: {asset}
 Action: {action}
@@ -62,7 +73,7 @@ Reported TP2: {tp2}
 Reported TP3: {tp3}
 Ticket Modification Target: {signal.get('ticket')}
 
-Original message: "{signal.get('raw_content')}"
+Original message: "{raw_content}"
 
 Current Live Market Price for {asset}: {price if price else 'UNKNOWN'}
 

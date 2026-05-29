@@ -23,9 +23,9 @@ _API_TOKEN = os.getenv("BRAVO_API_TOKEN", "")
 
 
 async def _verify_token(credentials: Optional[HTTPAuthorizationCredentials] = Depends(_security)):
-    """Verify Bearer token on write endpoints. Skipped if BRAVO_API_TOKEN is not set."""
+    """Verify Bearer token on write endpoints. Fails securely if BRAVO_API_TOKEN is not set in production."""
     if not _API_TOKEN:
-        return  # No token configured — skip auth (dev mode)
+        raise HTTPException(status_code=500, detail="Server misconfiguration: BRAVO_API_TOKEN is required for security.")
     if not credentials or credentials.credentials != _API_TOKEN:
         raise HTTPException(status_code=401, detail="Invalid or missing API token")
 

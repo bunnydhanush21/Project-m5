@@ -167,6 +167,9 @@ class ATLASStrategy:
             self._context_dirty = False
 
     def _validate_api_key(self):
+        if self.provider == "mlx":
+            return # Local MLX requires no API key
+
         key_map = {
             "openai": "OPENAI_API_KEY",
             "anthropic": "ANTHROPIC_API_KEY",

@@ -6,6 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    platform: linux/arm64
     container_name: ai_bravo_engine
     restart: unless-stopped
     env_file: .env
@@ -24,6 +25,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    platform: linux/arm64
     container_name: ai_bravo_dashboard
     restart: unless-stopped
     ports:
