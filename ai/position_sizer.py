@@ -11,8 +11,9 @@ class PositionSizer:
         self.max_kelly_fraction = 0.25  # Quarter Kelly for safety
         self.max_lots_per_trade = 2.0
         self.min_lots = 0.01
+        self.max_drawdown_limit = 0.15  # 15% max drawdown before pausing
 
-    def calculate_lot_size(self, balance: float, sl_pips: float, pip_value: float = 10.0, fallback_risk_pct: float = 0.01) -> float:
+    def calculate_lot_size(self, balance: float, sl_pips: float, pip_value: float = 10.0, fallback_risk_pct: float = 0.01, peak_balance: float = None) -> float:
         """
         Calculate lot size using Kelly Criterion based on recent performance.
         lot = (balance * kelly_pct) / (sl_pips * pip_value_per_lot)
@@ -46,6 +47,21 @@ class PositionSizer:
                     # Negative expected value -> minimum risk
                     risk_pct = 0.001
                     log.debug(f"Kelly Sizing: Negative EV (Kelly={kelly_pct:.4f}). Minimizing risk.")
+
+        # Drawdown Protection / Risk of Ruin
+        if peak_balance and peak_balance > balance:
+            drawdown_pct = (peak_balance - balance) / peak_balance
+            if drawdown_pct >= self.max_drawdown_limit:
+                log.warning(f"CRITICAL DRAWDOWN ({drawdown_pct*100:.1f}%). Halting active risk.")
+                risk_pct = 0.0  # Pause trading
+            elif drawdown_pct > 0.05:
+                # Taper risk linearly as drawdown increases from 5% to 15%
+                penalty = (drawdown_pct - 0.05) / (self.max_drawdown_limit - 0.05)
+                risk_pct = risk_pct * (1.0 - penalty)
+                log.info(f"Drawdown Protection Active ({drawdown_pct*100:.1f}%). Reduced risk to {risk_pct*100:.2f}%")
+
+        if risk_pct <= 0.0:
+            return 0.0
 
         risk_usd = balance * risk_pct
         raw_lot = risk_usd / (sl_pips * pip_value)

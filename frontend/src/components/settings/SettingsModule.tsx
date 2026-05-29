@@ -11,7 +11,7 @@ export function SettingsModule() {
   // Group keys logically
   const keyGroups = {
     'LLM Providers': ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GOOGLE_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'APIFREELLM_API_KEY'],
-    'MT5 Account': ['MT5_LOGIN', 'MT5_PASSWORD', 'MT5_SERVER'],
+    'cTrader Account': ['CTRADER_APP_ID', 'CTRADER_APP_SECRET', 'CTRADER_ACCOUNT_ID', 'CTRADER_TOKEN'],
     'Other': ['NEWS_API_KEY']
   };
 

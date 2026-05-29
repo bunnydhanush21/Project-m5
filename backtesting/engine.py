@@ -221,19 +221,46 @@ class BacktestEngine:
             "win_rate": win_rate,
             "max_drawdown": max_dd,
             "sharpe_ratio": 0.0,
+            "sortino_ratio": 0.0,
+            "profit_factor": 0.0,
             "expectancy": 0.0,
+            "max_win_streak": 0,
+            "max_loss_streak": 0,
             "risk_reward_score": 0.0,
         }
 
         if total > 0:
-            avg_win = (
-                np.mean([t["pnl"] for t in self.trades if t["win"]]) if wins > 0 else 0
-            )
-            avg_loss = (
-                abs(np.mean([t["pnl"] for t in self.trades if not t["win"]]))
-                if (total - wins) > 0
-                else 0
-            )
+            win_pnl = [t["pnl"] for t in self.trades if t["win"]]
+            loss_pnl = [t["pnl"] for t in self.trades if not t["win"]]
+            
+            avg_win = np.mean(win_pnl) if win_pnl else 0
+            avg_loss = abs(np.mean(loss_pnl)) if loss_pnl else 0
+            
+            gross_profit = sum(win_pnl)
+            gross_loss = abs(sum(loss_pnl))
+            profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf')
+            
+            metrics["profit_factor"] = profit_factor
+            log.info(f"Profit Factor: {profit_factor:.2f}")
+
+            # Streaks
+            current_streak = 0
+            max_win_streak = 0
+            max_loss_streak = 0
+            for t in self.trades:
+                if t["win"]:
+                    if current_streak < 0: current_streak = 0
+                    current_streak += 1
+                    max_win_streak = max(max_win_streak, current_streak)
+                else:
+                    if current_streak > 0: current_streak = 0
+                    current_streak -= 1
+                    max_loss_streak = max(max_loss_streak, abs(current_streak))
+            
+            metrics["max_win_streak"] = max_win_streak
+            metrics["max_loss_streak"] = max_loss_streak
+            log.info(f"Max Win Streak: {max_win_streak} | Max Loss Streak: {max_loss_streak}")
+
             expectancy = ((win_rate / 100) * avg_win) - (
                 (1 - (win_rate / 100)) * avg_loss
             )
@@ -251,11 +278,16 @@ class BacktestEngine:
         # Sharpe (simplified, assuming risk free rate = 0)
         returns = pd.Series(self.equity_curve).pct_change().dropna()
         if returns.std() > 0:
-            sharpe = (returns.mean() / returns.std()) * np.sqrt(
-                252 * 24
-            )  # 24h crypto market
+            sharpe = (returns.mean() / returns.std()) * np.sqrt(252 * 24)
             log.info(f"Sharpe Ratio: {sharpe:.2f}")
             metrics["sharpe_ratio"] = float(sharpe)
+            
+            # Sortino
+            negative_returns = returns[returns < 0]
+            if negative_returns.std() > 0:
+                sortino = (returns.mean() / negative_returns.std()) * np.sqrt(252 * 24)
+                log.info(f"Sortino Ratio: {sortino:.2f}")
+                metrics["sortino_ratio"] = float(sortino)
 
         return metrics
 

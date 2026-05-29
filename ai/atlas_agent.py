@@ -52,9 +52,9 @@ class ATLASStrategy:
         "anthropic",
         "google",
         "apifreellm",
-        "openrouter",
         "groq",
         "antigravity",
+        "mlx",
     )
 
     def __init__(self, provider: str = "openai", model: str = None):
@@ -90,9 +90,9 @@ class ATLASStrategy:
                 "anthropic": "claude-sonnet-4-20250514",
                 "google": "gemini-2.5-pro",
                 "apifreellm": "apifreellm",
-                "openrouter": "google/gemini-2.5-pro",  # Very capable free model on OpenRouter
                 "groq": "llama3-70b-8192",  # Extremely fast free model on Groq
                 "antigravity": "gemini-2.5-pro",
+                "mlx": "mlx-community/Llama-3-8B-Instruct-4bit",
             }.get(self.provider, "gpt-4o")
         )
 
@@ -403,12 +403,12 @@ class ATLASStrategy:
             return self._call_google(user_prompt)
         elif self.provider == "apifreellm":
             return self._call_apifreellm(user_prompt)
-        elif self.provider == "openrouter":
-            return self._call_openrouter(user_prompt)
         elif self.provider == "groq":
             return self._call_groq(user_prompt)
         elif self.provider == "antigravity":
             return self._call_antigravity(user_prompt)
+        elif self.provider == "mlx":
+            return self._call_mlx(user_prompt)
 
     def _call_openai(self, user_prompt: str) -> str:
         from openai import OpenAI
@@ -425,6 +425,24 @@ class ATLASStrategy:
             response_format={"type": "json_object"},
         )
         return response.choices[0].message.content
+
+    def _call_mlx(self, user_prompt: str) -> str:
+        """Native Apple Silicon Inference via MLX"""
+        import mlx.core as mx
+        from mlx_lm import load, generate
+
+        model, tokenizer = load(self._model)
+        
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        prompt = tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True
+        )
+        
+        response = generate(model, tokenizer, prompt=prompt, max_tokens=4096, verbose=False)
+        return response
 
     def _call_anthropic(self, user_prompt: str) -> str:
         import anthropic

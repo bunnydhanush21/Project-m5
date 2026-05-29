@@ -48,7 +48,8 @@ def main():
     print(BANNER)
 
     parser = argparse.ArgumentParser(description="AI Bravo — ATLAS-Powered Trading Agent")
-    parser.add_argument("--mode",     type=str, default=None)
+    parser.add_argument("--mode", choices=["perps", "ctrader", "paper"], default="perps",
+                        help="Trading mode: perps (crypto), ctrader (cTrader), paper (simulated)")
     parser.add_argument("--assets",   type=str, nargs="+", required=False)
     parser.add_argument("--interval", type=str, required=False)
     parser.add_argument("--provider", type=str, default=None)
@@ -71,30 +72,32 @@ def main():
     risk_mgr = None
     exchange  = None
 
-    # ── MT5 Mode ──
-    if mode == "mt5":
-        from trading.mt5_api import BravoMT5
-        from risk.prop_firm_rules import PropFirmRiskManager
-        import trading.mt5_instance as mt5_singleton
+    # ── Trading Modes ──
+    if mode == "paper":
+        from trading.paper_exchange import PaperExchange
         import trading.risk_instance as risk_singleton
-
-        exchange = BravoMT5()
-        mt5_singleton.exchange = exchange
+        from risk.prop_firm_rules import PropFirmRiskManager
+        
+        exchange = PaperExchange()
         account_info = exchange.connect()
+        logging.info("━━━ PAPER TRADING MODE ACTIVE ━━━")
+        
+        firm_override = args.firm or CONFIG.get("mt5_prop_firm", "fundingpips")
+        risk_mgr = PropFirmRiskManager(exchange, firm_override=firm_override)
+        risk_singleton.risk_mgr = risk_mgr
+        
+    elif mode == "ctrader":
+        from trading.ctrader_client import CTraderExchange
+        import trading.risk_instance as risk_singleton
+        from risk.prop_firm_rules import PropFirmRiskManager
 
-        logging.info("━━━ MT5 ACCOUNT VERIFIED ━━━")
-        for k, v in account_info.items():
-            if k != "account_number":
-                logging.info(f"  {k}: {v}")
+        exchange = CTraderExchange()
+        account_info = exchange.connect()
+        logging.info("━━━ CTRADER OPEN API ACTIVE ━━━")
 
         firm_override = args.firm or CONFIG.get("mt5_prop_firm", "fundingpips")
         risk_mgr = PropFirmRiskManager(exchange, firm_override=firm_override)
         risk_singleton.risk_mgr = risk_mgr
-        logging.info(f"Prop firm rules loaded: {risk_mgr.firm_name}")
-
-        # Remove dashboard thread startup from here - will be handled in async boot
-
-
 
     else:
         exchange = BravoExchange()
@@ -218,10 +221,8 @@ def main():
         model_monitor=model_monitor
     )
 
-    # Expose engine to dashboard for Start/Stop control
-    if mode == "mt5":
-        import trading.mt5_instance as mt5_singleton
-        mt5_singleton.engine = engine  # Dashboard reads this
+    # Engine exposed for direct access if needed
+    pass
 
     async def boot():
         tasks = [asyncio.create_task(engine.run(), name="Engine")]
@@ -233,13 +234,12 @@ def main():
             loop = asyncio.get_running_loop()
             tasks.append(loop.run_in_executor(None, run_mcp_server, exchange, "0.0.0.0", 8080))
         
-        if mode == "mt5":
-            from dashboard.fastapi_server import create_app
-            import uvicorn
-            app = create_app(engine, exchange, risk_mgr)
-            config = uvicorn.Config(app, host="0.0.0.0", port=8000, log_level="warning")
-            server = uvicorn.Server(config)
-            tasks.append(asyncio.create_task(server.serve(), name="Dashboard"))
+        from dashboard.fastapi_server import create_app
+        import uvicorn
+        app = create_app(engine, exchange, risk_mgr)
+        config = uvicorn.Config(app, host="0.0.0.0", port=8000, log_level="warning")
+        server = uvicorn.Server(config)
+        tasks.append(asyncio.create_task(server.serve(), name="Dashboard"))
         await asyncio.gather(*tasks)
 
     try:

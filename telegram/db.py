@@ -57,9 +57,20 @@ class TelegramDB:
                     confidence_score REAL,
                     ai_rating TEXT,
                     status TEXT DEFAULT 'PENDING_REVIEW',
+                    is_duplicate BOOLEAN DEFAULT 0,
+                    is_spam BOOLEAN DEFAULT 0,
+                    ranking_score REAL DEFAULT 0.0,
                     FOREIGN KEY(message_id) REFERENCES messages(message_id)
                 )
             ''')
+            
+            # Safe migrations for existing databases
+            try:
+                cursor.execute("ALTER TABLE signals ADD COLUMN is_duplicate BOOLEAN DEFAULT 0")
+                cursor.execute("ALTER TABLE signals ADD COLUMN is_spam BOOLEAN DEFAULT 0")
+                cursor.execute("ALTER TABLE signals ADD COLUMN ranking_score REAL DEFAULT 0.0")
+            except sqlite3.OperationalError:
+                pass # Columns likely already exist
             
             # Groups Analytics Table
             cursor.execute('''
@@ -114,8 +125,8 @@ class TelegramDB:
             cursor.execute('''
                 INSERT INTO signals (
                     message_id, chat_id, timestamp, asset, action, signal_type, entry_price, sl, tp, tp2, tp3, ticket,
-                    confidence_score, ai_rating, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    confidence_score, ai_rating, status, is_duplicate, is_spam, ranking_score
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 data.get("message_id"),
                 data.get("chat_id"),
@@ -131,7 +142,10 @@ class TelegramDB:
                 data.get("ticket"),
                 data.get("confidence_score", 0),
                 data.get("ai_rating", "PENDING"),
-                data.get("status", "PENDING_REVIEW")
+                data.get("status", "PENDING_REVIEW"),
+                data.get("is_duplicate", False),
+                data.get("is_spam", False),
+                data.get("ranking_score", 0.0)
             ))
             conn.commit()
 

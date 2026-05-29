@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { MetricsGrid } from './MetricsGrid';
 import { TopMovers } from './TopMovers';
 import { RecentTrades } from './RecentTrades';
+import { LivePositions } from './LivePositions';
 import { FastExecutionPanel } from '@/components/markets/FastExecutionPanel';
+import TelegramFeed from '@/components/telegram/TelegramFeed';
+import RiskMonitor from '@/components/risk/RiskMonitor';
 import { Card } from '@/components/ui/Card';
 import { useBackend } from '@/lib/BackendContext';
 
@@ -41,19 +44,19 @@ export function DashboardModule() {
       <MetricsGrid />
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-[#1a2840] border border-card-border rounded-xl p-3 flex flex-col justify-center">
+        <div className="glass-panel rounded-xl p-3 flex flex-col justify-center">
           <div className="text-[10px] text-muted font-bold tracking-wider mb-1">EQUITY MONITOR</div>
           <div className={`text-sm font-bold ${ai.equity_status === 'HALTED' ? 'text-danger' : ai.equity_status === 'RECOVERING' ? 'text-warning' : 'text-success'}`}>
             {ai.equity_status || 'OK'}
           </div>
         </div>
-        <div className="bg-[#1a2840] border border-card-border rounded-xl p-3 flex flex-col justify-center">
+        <div className="glass-panel rounded-xl p-3 flex flex-col justify-center">
           <div className="text-[10px] text-muted font-bold tracking-wider mb-1">MODEL DRIFT</div>
           <div className={`text-sm font-bold ${ai.model_drift === 'DETECTED' ? 'text-warning' : 'text-success'}`}>
             {ai.model_drift || 'OK'}
           </div>
         </div>
-        <div className="bg-[#1a2840] border border-card-border rounded-xl p-3 col-span-2 flex flex-col justify-center">
+        <div className="glass-panel rounded-xl p-3 col-span-2 flex flex-col justify-center">
           <div className="text-[10px] text-muted font-bold tracking-wider mb-1">CURRENT MARKET REGIME (AI INFERENCE)</div>
           <div className="text-sm font-bold text-cyan-400">
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
@@ -62,15 +65,23 @@ export function DashboardModule() {
         </div>
       </div>
 
-      <FastExecutionPanel />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <TopMovers />
-        <RecentTrades />
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="xl:col-span-2 flex flex-col gap-4">
+          <LivePositions />
+          <RiskMonitor />
+          <FastExecutionPanel />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <TopMovers />
+            <RecentTrades />
+          </div>
+        </div>
+        <div className="xl:col-span-1">
+          <TelegramFeed />
+        </div>
       </div>
 
       <Card>
-        <div className="font-semibold mb-4 text-primary">📈 All Markets Overview</div>
+        <div className="font-semibold mb-4 text-primary">📡 Market Scanner & Overview</div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
           {ALL_MARKETS.map((a, i) => {
             // Deterministic mock values instead of Math.random()
@@ -80,7 +91,7 @@ export function DashboardModule() {
             const isUp = parseFloat(change) >= 0;
 
             return (
-              <div key={a} className="bg-[#0d1520] border border-card-border rounded-lg p-3 text-center transition-transform hover:scale-105">
+              <div key={a} className="glass-panel rounded-lg p-3 text-center transition-transform hover:scale-105">
                 <div className="text-[10px] text-muted mb-1 font-medium">{a}</div>
                 <div className="font-bold text-sm font-mono">{price}</div>
                 <div className={`text-[11px] mt-1 font-semibold ${isUp ? 'text-success' : 'text-danger'}`}>

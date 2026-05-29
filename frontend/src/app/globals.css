@@ -11,8 +11,8 @@
   --color-warning: #f59e0b;
   --color-muted: #64748b;
   
-  --font-sans: var(--font-geist-sans), Inter, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
 }
 
 :root {
@@ -53,4 +53,12 @@ body {
   button:hover {
     @apply opacity-85;
   }
+}
+
+.glass-panel {
+  background: rgba(15, 25, 41, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
 }

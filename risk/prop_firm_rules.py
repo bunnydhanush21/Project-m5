@@ -162,12 +162,12 @@ class PropFirmRiskManager:
     Enforces prop firm rules in real-time.
     Auto-detects the firm from server name and applies the correct rule set.
 
-    NOTE: All position-count queries go through mt5_client.get_open_position_count()
+    NOTE: All position-count queries go through exchange.get_open_position_count()
     so they work in both native and bridge modes.
     """
 
-    def __init__(self, mt5_client, firm_override: Optional[str] = None, news_brain=None):
-        self.mt5 = mt5_client
+    def __init__(self, exchange, firm_override: Optional[str] = None, news_brain=None):
+        self.exchange = exchange
         self.rules: dict = {}
         self.firm_name: str = ""
         self.trading_halted: bool = False
@@ -189,7 +189,7 @@ class PropFirmRiskManager:
         if "fundingpips" in self.firm_name.lower() or "fundingpips" in (firm_override or "").lower():
             try:
                 from risk.fundingpips_protection import FundingPipsProtection
-                self._fp_protection = FundingPipsProtection(mt5_client, news_brain=news_brain)
+                self._fp_protection = FundingPipsProtection(exchange, news_brain=news_brain)
                 log.info("🛡️  FundingPips Protection Layer ARMED")
             except Exception as exc:
                 log.warning("FundingPips protection layer failed to load: %s", exc)
@@ -208,7 +208,7 @@ class PropFirmRiskManager:
 
     def _detect_prop_firm(self):
         try:
-            account     = self.mt5.get_account_verification()
+            account     = self.exchange.get_account_verification()
             server      = account.get("server", "").lower()
             search_str  = server
 
@@ -235,8 +235,8 @@ class PropFirmRiskManager:
     def get_risk_dashboard(self) -> dict:
         """Safe — never raises; returns empty defaults on error."""
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
         except Exception as exc:
             log.debug("Risk dashboard data error: %s", exc)
             return {
@@ -258,10 +258,10 @@ class PropFirmRiskManager:
         # Remaining daily loss budget
         daily_remaining = 0.0
         if daily_limit:
-            start_bal      = daily.get("daily_start_balance") or self.mt5.starting_balance or 0
+            start_bal      = daily.get("daily_start_balance") or self.exchange.starting_balance or 0
             daily_remaining = max((daily_limit / 100 * start_bal) - abs(min(daily["daily_pnl"], 0)), 0)
 
-        open_positions = self.mt5.get_open_position_count()
+        open_positions = self.exchange.get_open_position_count()
 
         return {
             "firm":                     self.firm_name,
@@ -344,7 +344,7 @@ class PropFirmRiskManager:
 
         # ── Open positions cap ──
         max_positions  = self.rules.get("max_open_positions", 10)
-        open_positions = self.mt5.get_open_position_count()
+        open_positions = self.exchange.get_open_position_count()
         if open_positions >= max_positions:
             return False, f"⛔ Max open positions ({max_positions}) reached", 0.0
 
@@ -354,8 +354,8 @@ class PropFirmRiskManager:
 
         # ── Fetch live P&L/drawdown ──
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
         except Exception as exc:
             return False, f"⛔ Risk data unavailable: {exc}", 0.0
 
@@ -432,8 +432,8 @@ class PropFirmRiskManager:
 
     async def emergency_daily_limit_hit(self) -> dict:
         log.critical("🚨 DAILY LIMIT HIT — Executing emergency protocol")
-        close_results  = await self.mt5.close_all_positions()
-        cancel_results = await self.mt5.cancel_all_pending_orders()
+        close_results  = await self.exchange.close_all_positions()
+        cancel_results = await self.exchange.cancel_all_pending_orders()
         self._trigger_halt("DAILY LIMIT HIT — Trading locked until next calendar day")
         return {
             "protocol":          "daily_limit_emergency",
@@ -444,8 +444,8 @@ class PropFirmRiskManager:
 
     async def emergency_drawdown_breach(self) -> dict:
         log.critical("🚨 MAX DRAWDOWN BREACHED — Account blown")
-        close_results  = await self.mt5.close_all_positions()
-        cancel_results = await self.mt5.cancel_all_pending_orders()
+        close_results  = await self.exchange.close_all_positions()
+        cancel_results = await self.exchange.cancel_all_pending_orders()
         self._trigger_halt("ACCOUNT BLOWN — Max drawdown breached. Contact prop firm.")
         return {
             "protocol":          "drawdown_breach_emergency",
@@ -471,8 +471,8 @@ class PropFirmRiskManager:
             return f"⛔ HALTED: {self.halt_reason}"
 
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
         except Exception as exc:
             log.warning("check_and_enforce: data error — %s", exc)
             return "⚠️ DATA ERROR"
@@ -497,7 +497,7 @@ class PropFirmRiskManager:
                 return "⛔ DAILY LIMIT HIT"
             elif daily_loss_pct >= thresholds.get("close", daily_limit * 0.9):
                 log.critical("🚨 DAILY LOSS %.2f%% — closing positions", daily_loss_pct)
-                await self.mt5.close_all_positions()
+                await self.exchange.close_all_positions()
                 return "🔴 POSITIONS CLOSED"
             elif daily_loss_pct >= thresholds.get("warn", daily_limit * 0.8):
                 log.warning("⚠️ DAILY LOSS WARNING: %.2f%% → limit %.1f%%",
@@ -526,8 +526,8 @@ class PropFirmRiskManager:
     # ──────────────────────────────────────────────────────────────────
 
     def generate_daily_report(self, trades_today: list) -> dict:
-        daily = self.mt5.get_daily_pnl()
-        dd    = self.mt5.get_total_drawdown()
+        daily = self.exchange.get_daily_pnl()
+        dd    = self.exchange.get_total_drawdown()
 
         wins     = [t for t in trades_today if t.get("pnl", 0) > 0]
         win_rate = len(wins) / len(trades_today) * 100 if trades_today else 0

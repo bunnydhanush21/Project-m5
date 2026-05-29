@@ -201,8 +201,8 @@ class FundingPipsProtection:
       - Latency anomaly detection
     """
 
-    def __init__(self, mt5_client, news_brain=None):
-        self.mt5           = mt5_client
+    def __init__(self, exchange, news_brain=None):
+        self.exchange           = exchange
         self.news_brain    = news_brain
         self.rules         = FUNDINGPIPS_RULES
         self.firm_name     = "FundingPips"
@@ -260,18 +260,19 @@ class FundingPipsProtection:
         """Verify MT5 is connected and latency is acceptable."""
         try:
             t0  = time.perf_counter()
-            _   = self.mt5.get_open_position_count()
+            _   = self.exchange.get_open_position_count()
             rtt = (time.perf_counter() - t0) * 1000
-            self._last_latency_ms = rtt
-            self._mt5_connected   = True
+            
+            self._exchange_connected   = True
+            self.metrics["latency"] = rtt
 
             max_ms = self.rules["latency_max_ms"]
             if rtt > max_ms:
                 return False, f"Broker latency abnormal: {rtt:.0f}ms > {max_ms}ms limit"
-            return True, f"MT5 OK ({rtt:.0f}ms)"
+            return True, f"Exchange OK ({rtt:.0f}ms)"
         except Exception as exc:
-            self._mt5_connected = False
-            return False, f"MT5 DISCONNECTED: {exc}"
+            self._exchange_connected = False
+            return False, f"EXCHANGE DISCONNECTED: {exc}"
 
     # ─────────────────────────────────
     # SPREAD VALIDATION
@@ -381,8 +382,8 @@ class FundingPipsProtection:
 
         # 9. Live drawdown data
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
         except Exception as exc:
             return False, f"⛔ Risk data unavailable: {exc}", 0.0
 
@@ -450,8 +451,8 @@ class FundingPipsProtection:
             return f"⛔ {reason}"
 
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
         except Exception as exc:
             log.warning("check_and_enforce data error: %s", exc)
             return "⚠️ DATA ERROR"
@@ -470,7 +471,7 @@ class FundingPipsProtection:
         if action == "CLOSE":
             log.critical("🚨 %s — closing all positions", reason)
             try:
-                await self.mt5.close_all_positions()
+                await self.exchange.close_all_positions()
             except Exception as exc:
                 log.error("Emergency close failed: %s", exc)
             return "🔴 POSITIONS CLOSED"
@@ -499,8 +500,8 @@ class FundingPipsProtection:
         self._trigger_halt(reason)
         log.critical("🚨 EMERGENCY CLOSE ALL — %s", reason)
         try:
-            await self.mt5.close_all_positions()
-            await self.mt5.cancel_all_pending_orders()
+            await self.exchange.close_all_positions()
+            await self.exchange.cancel_all_pending_orders()
         except Exception as exc:
             log.error("Emergency close error: %s", exc)
 
@@ -541,8 +542,8 @@ class FundingPipsProtection:
     def get_protection_status(self) -> dict:
         """Return current protection state for dashboard."""
         try:
-            daily = self.mt5.get_daily_pnl()
-            dd    = self.mt5.get_total_drawdown()
+            daily = self.exchange.get_daily_pnl()
+            dd    = self.exchange.get_total_drawdown()
             daily_loss = abs(min(daily["daily_pnl_pct"], 0))
             dd_pct     = dd["drawdown_pct"]
         except Exception:
@@ -564,7 +565,7 @@ class FundingPipsProtection:
             "total_dd_buffer_pct":    round(max_dd - dd_pct, 3),
             "loss_streak":            self.loss_tracker.streak,
             "size_multiplier":        self.loss_tracker.size_multiplier,
-            "mt5_connected":          self._mt5_connected,
+            "exchange_connected":          self._exchange_connected,
             "latency_ms":             round(self._last_latency_ms, 1),
             "emergency_events":       len(self.emergency_log),
             "status": (
@@ -609,8 +610,8 @@ class FundingPipsGuard:
             return GuardResult(False, self.name, reason)
 
         # Connectivity fast-path
-        if not self._fp._mt5_connected:
-            return GuardResult(False, self.name, "MT5 disconnected")
+        if not self._fp._exchange_connected:
+            return GuardResult(False, self.name, "Exchange disconnected")
 
         # Consecutive loss halt
         if self._fp.loss_tracker.is_halted:
