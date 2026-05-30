@@ -30,22 +30,24 @@ export function Header() {
   };
 
   return (
-    <div className="bg-[#0f1929] border-b border-card-border p-3 px-5 flex items-center justify-between sticky top-0 z-50">
+    <div className="bg-[#181a20] border-b border-[#2a2c36] p-3 px-5 flex items-center justify-between sticky top-0 z-50">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 bg-gradient-to-br from-primary to-purple-600 rounded-lg flex items-center justify-center text-xl shadow-lg shadow-primary/20">⚡</div>
+        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+          <img src="https://perala.in/logo.png" alt="Perala Logo" className="w-6 h-6 object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        </div>
         <div>
-          <div className="font-bold text-base tracking-tight leading-tight">AI Bravo Dashboard</div>
-          <div className="text-[11px] text-muted font-medium">Next.js Autonomous Agent Console</div>
+          <div className="font-bold text-base tracking-tight leading-tight text-white">AI Bravo (Perala Theme)</div>
+          <div className="text-[11px] text-muted font-medium">cTrader Autonomous Agent</div>
         </div>
       </div>
       
       <div className="flex items-center gap-4">
         {state.user_state.balance > 0 && (
-          <div className="hidden md:flex items-center gap-4 mr-4 bg-[#1a2840] px-3 py-1.5 rounded-full border border-card-border">
+          <div className="hidden md:flex items-center gap-4 mr-4 bg-[#0f1117] px-3 py-1.5 rounded-full border border-[#2a2c36]">
             <span className="text-[11px] text-muted font-semibold tracking-wide">BALANCE:</span>
-            <span className="font-bold font-mono text-sm">${state.user_state.balance.toLocaleString()}</span>
+            <span className="font-bold font-mono text-sm text-white">${state.user_state.balance.toLocaleString()}</span>
             <span className="text-[11px] text-muted font-semibold tracking-wide ml-2">EQUITY:</span>
-            <span className="font-bold font-mono text-sm text-cyan-500">${state.user_state.total_value.toLocaleString()}</span>
+            <span className="font-bold font-mono text-sm text-primary">${state.user_state.total_value.toLocaleString()}</span>
           </div>
         )}
         <button 
@@ -63,10 +65,10 @@ export function Header() {
           {isToggling ? '...' : state.agent_running ? 'STOP AGENT' : 'START AGENT'}
         </button>
 
-        <div className="flex items-center gap-2 bg-[#1a2840] px-3 py-1.5 rounded-full">
+        <div className="flex items-center gap-2 bg-[#0f1117] px-3 py-1.5 rounded-full border border-[#2a2c36]">
           <span className={cn(
             "inline-block w-2 h-2 rounded-full",
-            isConnected ? "bg-success animate-pulse shadow-[0_0_8px_#22c55e]" : "bg-danger"
+            isConnected ? "bg-success animate-pulse shadow-[0_0_8px_#10b981]" : "bg-danger"
           )}></span>
           <span className={cn("text-[10px] font-bold", isConnected ? "text-success" : "text-danger")}>
             {isConnected ? 'WS CONNECTED' : 'WS DISCONNECTED'}

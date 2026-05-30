@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #070d1a;
-  --color-foreground: #e2e8f0;
-  --color-card: #0f1929;
-  --color-card-border: #1a2840;
-  --color-primary: #2563eb;
-  --color-success: #22c55e;
+  --color-background: #0f1117;
+  --color-foreground: #ffffff;
+  --color-card: #181a20;
+  --color-card-border: #2a2c36;
+  --color-primary: #10b981;
+  --color-success: #10b981;
   --color-danger: #ef4444;
   --color-warning: #f59e0b;
-  --color-muted: #64748b;
+  --color-muted: #8b92a5;
   
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SF Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
@@ -26,23 +26,23 @@ body {
   min-height: 100vh;
 }
 
-/* Custom Scrollbar for a premium feel */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f1929;
+  background: var(--color-background);
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e3050;
+  background: var(--color-card-border);
   border-radius: 3px;
 }
 
-/* Base utility for standard input/select from the mockup */
+/* Base utility */
 @layer base {
   select, input {
-    @apply bg-[#1a2840] border border-[#1e3050] rounded-md px-3 py-2 text-[#e2e8f0] text-sm outline-none w-full transition-colors;
+    @apply bg-[#181a20] border border-[#2a2c36] rounded-md px-3 py-2 text-[#ffffff] text-sm outline-none w-full transition-colors;
   }
   select:focus, input:focus {
     @apply border-primary;
@@ -56,9 +56,9 @@ body {
 }
 
 .glass-panel {
-  background: rgba(15, 25, 41, 0.65);
+  background: rgba(24, 26, 32, 0.65);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
 }
