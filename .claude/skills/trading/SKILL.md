@@ -1,6 +1,6 @@
 ---
 name: trading
-description: Trading Terminal Assistant for MetaTrader 5. Use when the user wants to check trading account, view market prices, get candles, place buy/sell orders, manage positions, handle pending orders, view history, close positions, or any MT5 trading operation. Trigger on mentions of trading, forex, stocks, MT5, positions, lots, buy, sell, orders, stop loss, take profit, balance, equity, margin, candles, or symbols.
+description: Trading Terminal Assistant for MetaTrader 5. Use when the user wants to check trading account, view market prices, get candles, place buy/sell orders, manage positions, handle pending orders, view history, close positions, or any cTrader trading operation. Trigger on mentions of trading, forex, stocks, cTrader, positions, lots, buy, sell, orders, stop loss, take profit, balance, equity, margin, candles, or symbols.
 user-invocable: true
 ---
 
@@ -211,7 +211,7 @@ When a tool returns `{"error": true, "message": "...", "data": null}`:
    - **Insufficient margin**: Show account info with `get_account_info`
    - **Market closed**: Inform the user and suggest checking market hours
    - **Invalid volume**: Check broker minimums, suggest 0.01 as minimum
-   - **Connection error**: Suggest checking MT5 terminal status
+   - **Connection error**: Suggest checking cTrader terminal status
    - **Invalid stops**: SL/TP too close to current price; check broker's minimum stop distance
 
 When CSV data is empty or has no rows, inform the user (e.g., "No open positions found").
@@ -226,4 +226,4 @@ When CSV data is empty or has no rows, inform the user (e.g., "No open positions
 - Use + prefix for profits, - for losses
 - Keep responses concise; avoid explaining what each field means unless asked
 - Never guess or assume symbol names; always verify
-- Present times as they come from MT5 (server time, typically UTC)
+- Present times as they come from cTrader (server time, typically UTC)

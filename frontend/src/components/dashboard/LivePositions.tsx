@@ -4,7 +4,7 @@ import { useBackend } from '@/lib/BackendContext';
 
 export function LivePositions() {
   const { state } = useBackend();
-  const positions = state.positions || [];
+  const positions = state.user_state?.positions || [];
 
   return (
     <Card>

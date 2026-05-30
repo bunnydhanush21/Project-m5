@@ -23,9 +23,9 @@ _API_TOKEN = os.getenv("BRAVO_API_TOKEN", "")
 
 
 async def _verify_token(credentials: Optional[HTTPAuthorizationCredentials] = Depends(_security)):
-    """Verify Bearer token on write endpoints. Skipped if BRAVO_API_TOKEN is not set."""
+    """Verify Bearer token on write endpoints. Fails securely if BRAVO_API_TOKEN is not set in production."""
     if not _API_TOKEN:
-        return  # No token configured — skip auth (dev mode)
+        raise HTTPException(status_code=500, detail="Server misconfiguration: BRAVO_API_TOKEN is required for security.")
     if not credentials or credentials.credentials != _API_TOKEN:
         raise HTTPException(status_code=401, detail="Invalid or missing API token")
 
@@ -282,7 +282,7 @@ def create_app(engine, exchange, risk_mgr=None):
             with sqlite3.connect(db.db_path) as conn:
                 conn.execute("UPDATE signals SET status = 'QUEUED_FOR_EXECUTION' WHERE id = ?", (signal_id,))
                 conn.commit()
-            return {"status": "ok", "message": "Signal added to MT5 execution queue."}
+            return {"status": "ok", "message": "Signal added to cTrader execution queue."}
         except Exception as e:
             return JSONResponse(status_code=500, content={"status": "error", "message": str(e)})
         
@@ -460,7 +460,7 @@ def create_app(engine, exchange, risk_mgr=None):
         common_keys = [
             "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", 
             "GROQ_API_KEY", "OPENROUTER_API_KEY", "APIFREELLM_API_KEY",
-            "MT5_LOGIN", "MT5_PASSWORD", "MT5_SERVER", "NEWS_API_KEY"
+            "CTRADER_CLIENT_ID", "CTRADER_CLIENT_SECRET", "CTRADER_ACCESS_TOKEN", "NEWS_API_KEY"
         ]
         for k in common_keys:
             if k not in masked:

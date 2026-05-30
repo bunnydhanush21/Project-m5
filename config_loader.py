@@ -14,20 +14,15 @@ class BravoConfig(BaseSettings):
     """Strongly-typed configuration for the AI Bravo trading engine."""
 
     # ── Trading Mode ──
-    mode: Literal["perps", "mt5"] = Field("perps", alias="BRAVO_MODE")
+    mode: Literal["ctrader"] = Field("ctrader", alias="BRAVO_MODE")
 
-    # ── Perps Mode ──
-    private_key: Optional[str] = Field(None, alias="BRAVO_PRIVATE_KEY")
-    mnemonic: Optional[str] = Field(None, alias="BRAVO_MNEMONIC")
-    network: str = Field("mainnet", alias="BRAVO_NETWORK")
-    vault_address: Optional[str] = Field(None, alias="BRAVO_VAULT_ADDRESS")
-
-    # ── MT5 Mode ──
-    mt5_login: Optional[str] = Field(None, alias="MT5_LOGIN")
-    mt5_password: Optional[str] = Field(None, alias="MT5_PASSWORD")
-    mt5_server: Optional[str] = Field(None, alias="MT5_SERVER")
-    mt5_path: Optional[str] = Field(None, alias="MT5_PATH")
-    mt5_prop_firm: Optional[str] = Field(None, alias="MT5_PROP_FIRM")
+    # ── cTrader Mode ──
+    ctrader_client_id: Optional[str] = Field(None, alias="CTRADER_CLIENT_ID")
+    ctrader_client_secret: Optional[str] = Field(None, alias="CTRADER_CLIENT_SECRET")
+    ctrader_access_token: Optional[str] = Field(None, alias="CTRADER_ACCESS_TOKEN")
+    ctrader_account_id: Optional[str] = Field(None, alias="CTRADER_ACCOUNT_ID")
+    ctrader_environment: str = Field("live", alias="CTRADER_ENVIRONMENT")
+    prop_firm: Optional[str] = Field(None, alias="PROP_FIRM")
 
     # ── Trading ──
     assets: str = Field("BTC", alias="BRAVO_ASSETS")
@@ -75,15 +70,12 @@ class BravoConfig(BaseSettings):
     def to_legacy_dict(self) -> dict:
         """Backward-compatible dict for code that still reads CONFIG[key]."""
         return {
-            "private_key": self.private_key,
-            "mnemonic": self.mnemonic,
-            "network": self.network,
-            "vault_address": self.vault_address,
-            "mt5_login": self.mt5_login,
-            "mt5_password": self.mt5_password,
-            "mt5_server": self.mt5_server,
-            "mt5_path": self.mt5_path,
-            "mt5_prop_firm": self.mt5_prop_firm,
+            "ctrader_client_id": self.ctrader_client_id,
+            "ctrader_client_secret": self.ctrader_client_secret,
+            "ctrader_access_token": self.ctrader_access_token,
+            "ctrader_account_id": self.ctrader_account_id,
+            "ctrader_environment": self.ctrader_environment,
+            "prop_firm": self.prop_firm,
             "mode": self.mode,
             "assets": self.assets,
             "interval": self.interval,

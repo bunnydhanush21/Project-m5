@@ -16,13 +16,9 @@ from typing import Optional
 logger = logging.getLogger("BravoEngine")
 
 # ── Rust Execution Core (optional) ──
-try:
-    import bravo_core
-    RUST_CORE = True
-    logger.info("⚡ Rust execution core loaded (bravo_core v%s)", bravo_core.__version__)
-except ImportError:
-    RUST_CORE = False
-    logger.info("🐍 Rust core unavailable — using pure Python pipeline")
+# Phase 1: Native macOS cTrader implementation
+RUST_CORE = False
+logger.info("🐍 Running macOS native Python pipeline for cTrader Open API.")
 
 
 # ─────────────────────────────────────────────
@@ -101,7 +97,7 @@ class EventEngine:
         self.ensemble = ensemble
         self.risk_mgr = risk_mgr
         self.args = args
-        self.is_mt5 = risk_mgr is not None
+        self.is_ctrader = risk_mgr is not None
 
         # ── AI Intelligence Subsystems ──
         self.memory = memory
@@ -163,27 +159,13 @@ class EventEngine:
         self._macro_context = ""
         self._microstructure_context = ""
 
-        # ── Latency Tracker: Rust NanoTracker or Python fallback ──
-        if RUST_CORE:
-            self._nano_tracker = bravo_core.NanoTracker(500)
-            logger.info("⚡ Using Rust NanoTracker (p50/p95/p99 percentiles)")
-        else:
-            self._nano_tracker = None
+        # ── Latency Tracker ──
+        self._nano_tracker = None
         self.latency = LatencyTracker()
 
-        # ── Rust Tick Engine (optional) ──
-        if RUST_CORE:
-            self._tick_engine = bravo_core.TickEngine(500)
-            logger.info("⚡ Using Rust TickEngine for candle data")
-        else:
-            self._tick_engine = None
-
-        # ── Rust Execution Pipeline (optional) ──
-        if RUST_CORE:
-            self._exec_pipeline = bravo_core.ExecutionPipeline(1024)
-            logger.info("⚡ Using Rust ExecutionPipeline (lock-free queue)")
-        else:
-            self._exec_pipeline = None
+        # ── Core Engine States ──
+        self._tick_engine = None
+        self._exec_pipeline = None
 
         # Shared state (read by dashboard)
         self.running: bool = True
@@ -360,7 +342,7 @@ class EventEngine:
             }
             await self.position_manager.manage_all(self._current_prices, atrs)
 
-        if self.is_mt5:
+        if self.is_ctrader:
             risk_status = await self.risk_mgr.check_and_enforce()
             if "HALT" in risk_status or "BLOWN" in risk_status:
                 return
@@ -474,7 +456,7 @@ class EventEngine:
             )
             sl_dist = abs(price - sl_price)
 
-            if self.is_mt5:
+            if self.is_ctrader:
                 # Pip calculation: JPY pairs use 0.01, forex uses 0.0001, others use raw distance
                 if price < 50:
                     pip_size = 0.01 if "JPY" in asset else 0.0001
@@ -494,12 +476,30 @@ class EventEngine:
                 # Apply equity monitor sizing modifier (e.g. half size if recovering)
                 lot_size *= size_multiplier
 
-                allowed, reason, lot_size = self.risk_mgr.validate_trade(
-                    asset, lot_size, sl_pips, is_buy
-                )
-                if not allowed:
-                    logger.info("Trade rejected by risk manager: %s", reason)
+                # Run through Multi-Account RuleEngine first
+                rule_passed = True
+                if hasattr(self, "account_manager") and self.account_manager:
+                    # Enforce against default profile limits
+                    for acc_id, exc, profile in self.account_manager.get_exchanges():
+                        passed, reason = self.account_manager.rule_engine.validate(
+                            {"asset": asset, "confidence": sig.get("confidence", 0)},
+                            {"daily_dd_pct": self.equity_monitor.daily_dd_pct if self.equity_monitor else 0, "active_positions": []},
+                            profile
+                        )
+                        if not passed:
+                            logger.warning(f"[{acc_id}] Trade blocked by RuleEngine: {reason}")
+                            rule_passed = False
+
+                if not rule_passed:
                     continue
+
+                if self.risk_mgr:
+                    allowed, reason, lot_size = self.risk_mgr.validate_trade(
+                        asset, lot_size, sl_pips, is_buy
+                    )
+                    if not allowed:
+                        logger.info("Trade rejected by legacy risk manager: %s", reason)
+                        continue
                 amount = lot_size
             else:
                 # Perps mode: calculate amount based on risk
@@ -513,7 +513,7 @@ class EventEngine:
             self._current_prices[asset] = price
             t0_order = time.perf_counter_ns()
             try:
-                if self.is_mt5:
+                if self.is_ctrader:
                     if is_buy:
                         order = await self.exchange.place_buy_order(asset, amount, sl=sl_price, tp=tp_price)
                     else:
@@ -534,7 +534,7 @@ class EventEngine:
                     "✅ %s %s %.4f @ %.5f | SL=%.5f TP=%.5f | %dμs",
                     action, asset, amount, price, sl_price, tp_price, int(exec_us)
                 )
-                if self.is_mt5:
+                if self.is_ctrader:
                     self.risk_mgr.register_trade(asset, amount)
             else:
                 logger.warning(
@@ -565,7 +565,7 @@ class EventEngine:
             )
 
         # 5. Process Telegram Queued Signals
-        if self.is_mt5 and self.active_brains.get("telegram"):
+        if self.is_ctrader and self.active_brains.get("telegram"):
             await self._process_telegram_signals(balance)
 
     async def _fetch_asset(self, asset: str) -> Optional[dict]:
@@ -694,71 +694,73 @@ class EventEngine:
                 asset = sig['asset']
                 action = sig['action'].upper()
                 signal_type = sig.get('signal_type', 'ENTRY')
+                target_accounts = sig.get('target_accounts', 'ALL') # Multi-Account routing
 
-                # Fetch live price
-                price = await self.exchange.get_current_price(asset)
-                if not price:
-                    continue
+                # Update DB Status (non-blocking) initially to prevent multi-pickup
+                await loop.run_in_executor(None, _update_status, sig['id'], "PROCESSING")
+
+                if hasattr(self, "account_manager") and self.account_manager:
+                    active_exchanges = self.account_manager.get_exchanges()
+                else:
+                    active_exchanges = [("default", self.exchange, {})] # Fallback single account
 
                 status = 'FAILED'
+                all_global_success = True
 
-                if signal_type == 'ENTRY':
-                    sl = sig.get('sl')
-                    tps = [sig.get('tp'), sig.get('tp2'), sig.get('tp3')]
-                    valid_tps = [tp for tp in tps if tp is not None and tp > 0]
+                for account_id, exc, profile in active_exchanges:
+                    if target_accounts != 'ALL' and account_id not in target_accounts:
+                        continue # Skip account
 
-                    if sl and sl > 0 and len(valid_tps) > 0:
-                        sl_dist = abs(price - sl)
-                        # Proper pip calculation
-                        if price < 50:
-                            pip_size = 0.01 if "JPY" in asset else 0.0001
-                            sl_pips = sl_dist / pip_size
-                        else:
-                            sl_pips = sl_dist
+                    try:
+                        price = await exc.get_current_price(asset)
+                        if not price: continue
 
-                        # 1% Strict Risk Enforcement
-                        if self.position_sizer:
-                            total_lot = self.position_sizer.calculate_lot_size(balance, sl_pips, fallback_risk_pct=0.01)
-                        else:
-                            total_lot = self.exchange.calculate_lot_size(asset, sl_pips, risk_pct=0.01)
+                        if signal_type == 'ENTRY':
+                            sl = sig.get('sl')
+                            tps = [sig.get('tp'), sig.get('tp2'), sig.get('tp3')]
+                            valid_tps = [tp for tp in tps if tp is not None and tp > 0]
 
-                        lot_per_tp = max(0.01, round(total_lot / len(valid_tps), 2))
+                            if sl and sl > 0 and len(valid_tps) > 0:
+                                sl_dist = abs(price - sl)
+                                pip_size = 0.01 if "JPY" in asset else 0.0001
+                                sl_pips = sl_dist / pip_size if price < 50 else sl_dist
 
-                        logger.info(
-                            "Telegram Engine executing %s %s with total %.2f lots across %d TPs",
-                            action, asset, total_lot, len(valid_tps)
-                        )
-
-                        all_success = True
-                        for tp_price in valid_tps:
-                            try:
-                                if action == 'BUY':
-                                    order = await self.exchange.place_buy_order(asset, lot_per_tp, sl=sl, tp=tp_price)
+                                if self.position_sizer:
+                                    total_lot = self.position_sizer.calculate_lot_size(balance, sl_pips, fallback_risk_pct=0.01, profile_rules=profile)
                                 else:
-                                    order = await self.exchange.place_sell_order(asset, lot_per_tp, sl=sl, tp=tp_price)
-                                if order.get("status") != "ok":
-                                    all_success = False
-                            except Exception as exc:
-                                logger.error("Telegram order failed for %s %s: %s", action, asset, exc)
-                                all_success = False
+                                    total_lot = exc.calculate_lot_size(asset, sl_pips, risk_pct=0.01)
 
-                        if all_success:
-                            status = 'EXECUTED'
-                            self.risk_mgr.register_trade(asset, total_lot)
+                                lot_per_tp = max(0.01, round(total_lot / len(valid_tps), 2))
 
-                elif signal_type == 'MODIFY_SL':
-                    ticket = sig.get('ticket')
-                    new_sl = sig.get('sl')
-                    if ticket and new_sl:
-                        res = await self.exchange.modify_position(ticket, sl=new_sl)
-                        if res.get('status') == 'ok':
-                            status = 'EXECUTED'
+                                logger.info(f"[{account_id}] Telegram Engine executing {action} {asset} with total {total_lot:.2f} lots across {len(valid_tps)} TPs")
 
-                elif signal_type == 'CLOSE_PARTIAL':
-                    ticket = sig.get('ticket')
-                    status = 'EXECUTED'
+                                all_success = True
+                                for tp_price in valid_tps:
+                                    if action == 'BUY':
+                                        order = await exc.place_buy_order(asset, lot_per_tp, sl=sl, tp=tp_price)
+                                    else:
+                                        order = await exc.place_sell_order(asset, lot_per_tp, sl=sl, tp=tp_price)
+                                    if order.get("status") != "ok":
+                                        all_success = False
 
-                # Update DB Status (non-blocking)
+                                if not all_success:
+                                    all_global_success = False
+
+                        elif signal_type == 'MODIFY_SL':
+                            ticket = sig.get('ticket')
+                            new_sl = sig.get('sl')
+                            if ticket and new_sl:
+                                res = await exc.modify_position(ticket, sl=new_sl)
+                                if res.get('status') != 'ok': all_global_success = False
+
+                        elif signal_type == 'CLOSE_PARTIAL':
+                            pass # Implement close logic
+
+                    except Exception as loop_exc:
+                        logger.error(f"[{account_id}] Telegram execution failed: {loop_exc}")
+                        all_global_success = False
+
+                status = 'EXECUTED' if all_global_success else 'PARTIAL_FAIL'
                 await loop.run_in_executor(None, _update_status, sig['id'], status)
 
         except Exception as e:

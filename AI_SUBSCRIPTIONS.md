@@ -37,11 +37,11 @@ To run the AI Bravo agent 24/7 without interruptions, you need a dedicated tradi
 ### A. VPS (Virtual Private Server) - Essential
 *   **Why:** You cannot run the bot on your personal laptop, as it will disconnect when you close the lid or lose Wi-Fi.
 *   **Providers:** Vultr, DigitalOcean, AWS EC2, or Contabo.
-*   **Requirements:** Windows Server (for MT5 terminal) or Ubuntu (if running MT5 via Wine/Docker), 2+ CPU cores, 4GB+ RAM.
+*   **Requirements:** Windows Server (for cTrader terminal) or Ubuntu (if running cTrader via Wine/Docker), 2+ CPU cores, 4GB+ RAM.
 *   **Cost:** ~$10.00 to $25.00 per month.
 
 ### B. Prop Firm Challenge or Broker Account
-*   **Why:** The MT5 terminal requires an account to connect to live market data and place trades.
+*   **Why:** The cTrader terminal requires an account to connect to live market data and place trades.
 *   **Providers:** FTMO, Funding Pips, Topstep, or a personal live broker (e.g., IC Markets, Pepperstone).
 *   **Cost:** Personal brokers require your own capital (e.g., $500+). Prop firm challenges cost ~$50 to $500 depending on the funded account size (e.g., $150 for a $10k account).
 
@@ -59,4 +59,4 @@ To run the AI Bravo agent 24/7 without interruptions, you need a dedicated tradi
 1. Obtain the API keys from your chosen providers.
 2. Open the `.env` file in the root directory.
 3. Paste the keys (e.g., `GEMINI_API_KEY=AIzaSy...`).
-4. Start the engine using `python main.py --mode mt5`.
+4. Start the engine using `python main.py --mode ctrader`.

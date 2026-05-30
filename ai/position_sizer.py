@@ -13,16 +13,25 @@ class PositionSizer:
         self.min_lots = 0.01
         self.max_drawdown_limit = 0.15  # 15% max drawdown before pausing
 
-    def calculate_lot_size(self, balance: float, sl_pips: float, pip_value: float = 10.0, fallback_risk_pct: float = 0.01, peak_balance: float = None) -> float:
+    def calculate_lot_size(self, balance: float, sl_pips: float, pip_value: float = 10.0, fallback_risk_pct: float = 0.01, peak_balance: float = None, profile_rules: dict = None) -> float:
         """
         Calculate lot size using Kelly Criterion based on recent performance.
-        lot = (balance * kelly_pct) / (sl_pips * pip_value_per_lot)
+        Adapts dynamically to the Multi-Account Rule Engine (e.g. FundingPips limit vs Personal limit).
         """
         if sl_pips <= 0:
             return self.min_lots
 
         # Default to fallback risk
         risk_pct = fallback_risk_pct
+
+        # Override with dynamic Multi-Account Profile rules if present
+        if profile_rules:
+            if "max_risk_per_trade_pct" in profile_rules.get("risk_rules", {}):
+                fallback_risk_pct = profile_rules["risk_rules"]["max_risk_per_trade_pct"] / 100.0
+            if "max_lot_size" in profile_rules.get("trading_rules", {}):
+                self.max_lots_per_trade = profile_rules["trading_rules"]["max_lot_size"]
+            if "max_drawdown_pct" in profile_rules.get("risk_rules", {}):
+                self.max_drawdown_limit = profile_rules["risk_rules"]["max_drawdown_pct"] / 100.0
 
         if self.analyzer:
             metrics = self.analyzer.compute_session_metrics()

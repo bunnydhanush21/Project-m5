@@ -189,7 +189,7 @@ def main():
     pdf.set_font('helvetica', '', 12)
     pdf.set_text_color(220, 220, 220)
     pdf.cell(0, 8, 'Comprehensive Technical Manual & User Guide', ln=1, align='C')
-    pdf.cell(0, 8, 'Enabling Event-Driven Quant Strategy Execution with MT5 & Hermes Agent', ln=1, align='C')
+    pdf.cell(0, 8, 'Enabling Event-Driven Quant Strategy Execution with cTrader & Hermes Agent', ln=1, align='C')
     
     pdf.ln(80)
     pdf.set_font('helvetica', 'I', 10)

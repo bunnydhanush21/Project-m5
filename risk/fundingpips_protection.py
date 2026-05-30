@@ -12,7 +12,7 @@ Hard limits enforced here (never overridable):
   - Minimum R:R ratio filter (default 1.5)
   - Correlation overexposure guard
   - Spread/slippage validation
-  - MT5 disconnect emergency handler
+  - cTrader disconnect emergency handler
   - Latency anomaly detection
 """
 
@@ -197,7 +197,7 @@ class FundingPipsProtection:
       - Consecutive loss tracking
       - Correlation overexposure guard
       - Spread/slippage validation
-      - MT5 connectivity check
+      - cTrader connectivity check
       - Latency anomaly detection
     """
 
@@ -225,7 +225,7 @@ class FundingPipsProtection:
         self.halt_reason:    Optional[str] = None
         self.emergency_log:  List[Dict]    = []
         self._last_latency_ms: float       = 0.0
-        self._mt5_connected: bool          = True
+        self._ctrader_connected: bool          = True
 
         log.info("✅ FundingPips Protection Layer ARMED")
         log.info(
@@ -257,7 +257,7 @@ class FundingPipsProtection:
     # CONNECTIVITY CHECK
     # ─────────────────────────────────
     def check_connectivity(self) -> Tuple[bool, str]:
-        """Verify MT5 is connected and latency is acceptable."""
+        """Verify cTrader is connected and latency is acceptable."""
         try:
             t0  = time.perf_counter()
             _   = self.exchange.get_open_position_count()
@@ -350,7 +350,7 @@ class FundingPipsProtection:
                 "trading paused. Review your edge before resuming."
             ), 0.0
 
-        # 3. MT5 connectivity
+        # 3. cTrader connectivity
         ok, reason = self.check_connectivity()
         if not ok:
             return False, f"⛔ {reason}", 0.0

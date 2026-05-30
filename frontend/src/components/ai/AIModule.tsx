@@ -14,7 +14,7 @@ export function AIModule() {
   const [messages, setMessages] = useState([
     {
       role: 'ai',
-      content: '👋 Welcome to AI Bravo V2!\n\nI am your expert AI trading assistant powered by the ATLAS multi-agent debate engine.\n\nI can help you with:\n• Live market analysis & trade setups\n• Risk management & position sizing\n• Technical & fundamental analysis\n• Execution via MT5'
+      content: '👋 Welcome to AI Bravo V2!\n\nI am your expert AI trading assistant powered by the ATLAS multi-agent debate engine.\n\nI can help you with:\n• Live market analysis & trade setups\n• Risk management & position sizing\n• Technical & fundamental analysis\n• Execution via cTrader'
     }
   ]);
   const [input, setInput] = useState('');
@@ -31,7 +31,7 @@ export function AIModule() {
     setTimeout(() => {
       setMessages(prev => [...prev, { 
         role: 'ai', 
-        content: 'I have engaged the ATLAS debate engine (Technical vs Sentiment). The consensus suggests that the current market structure is forming a consolidation pattern. I am waiting for the breakout signal to execute via MT5.' 
+        content: 'I have engaged the ATLAS debate engine (Technical vs Sentiment). The consensus suggests that the current market structure is forming a consolidation pattern. I am waiting for the breakout signal to execute via cTrader.'
       }]);
       setIsLoading(false);
     }, 1500);

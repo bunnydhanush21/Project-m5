@@ -75,7 +75,7 @@ class SignalProcessingPipeline:
             logger.error(f"SignalPipeline: Failed to queue {signal.asset} {signal.action}")
 
     def drain_execution_queue(self):
-        """Drain the Rust queue for actual MT5 execution."""
+        """Drain the Rust queue for actual cTrader execution."""
         if not self.rust_queue:
             return []
         return self.rust_queue.drain()

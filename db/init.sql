@@ -1,5 +1,5 @@
 -- AI Bravo PostgreSQL Schema
--- FundingPips MT5 Trading System
+-- FundingPips cTrader Trading System
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
@@ -68,6 +68,37 @@ CREATE TABLE IF NOT EXISTS daily_summaries (
     ending_balance   NUMERIC(18,2),
     status          VARCHAR(20),  -- SAFE | CAUTION | DANGER | HALTED
     created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── Accounts ───────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS accounts (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name            VARCHAR(100) NOT NULL,
+    broker_type     VARCHAR(20) DEFAULT 'CTRADER',
+    credentials     JSONB,
+    rule_profile_id UUID,
+    is_active       BOOLEAN DEFAULT TRUE,
+    created_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── Rule Profiles ──────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS rule_profiles (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name            VARCHAR(100) NOT NULL,
+    description     TEXT,
+    rules_json      JSONB NOT NULL,
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── Rule Violations ────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS rule_violations (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    account_id      UUID REFERENCES accounts(id),
+    signal_data     JSONB,
+    violated_rule   VARCHAR(100),
+    reason          TEXT,
+    ts              TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- ── Signal Log ─────────────────────────────────────────────

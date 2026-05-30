@@ -3,7 +3,8 @@ import time
 import logging
 from telegram.db import TelegramDB
 from ai.atlas_agent import ATLASStrategy
-from trading.mt5_api import BravoMT5
+from trading.ctrader_client import CTraderExchange
+import asyncio
 
 log = logging.getLogger("TeleAnalyzer")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [Analyzer] %(message)s")
@@ -11,9 +12,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [Analyzer] %(message
 class TelegramAnalyzer:
     def __init__(self):
         self.db = TelegramDB()
-        self.atlas = ATLASStrategy(provider="google", model="gemini-2.5-pro")
-        self.mt5 = BravoMT5()
-        self.mt5.connect()
+        self.atlas = ATLASStrategy(provider="mlx", model="mlx-community/Llama-3-8B-Instruct-4bit")
+        self.ctrader = CTraderExchange()
+        self.ctrader.connect()
 
     def get_pending_signals(self, limit=10):
         with sqlite3.connect(self.db.db_path) as conn:
@@ -38,9 +39,20 @@ class TelegramAnalyzer:
             ''', (confidence, ai_rating, status, signal_id))
             conn.commit()
 
+    def _is_spam(self, content: str) -> bool:
+        """Heuristic spam filter to drop obvious junk before MLX overhead."""
+        spam_keywords = ["vip", "join now", "link in bio", "100% win rate", "guaranteed", "promo", "discount"]
+        content_lower = content.lower()
+        return any(kw in content_lower for kw in spam_keywords)
+
     async def analyze_signal(self, signal: dict):
-        asset = signal["asset"]
-        action = signal["action"]
+        raw_content = signal.get('raw_content', '')
+        if self._is_spam(raw_content):
+            log.warning(f"Signal {signal['id']} flagged as SPAM. Dropping.")
+            return {"confidence": 0, "reasoning": "Detected as promotional spam.", "recommendation": "REJECT"}
+
+        asset = signal.get("asset", "UNKNOWN")
+        action = signal.get("action", "UNKNOWN")
         sl = signal.get("sl")
         tp = signal.get("tp")
         signal_type = signal.get("signal_type", "ENTRY")
@@ -48,10 +60,10 @@ class TelegramAnalyzer:
         tp3 = signal.get("tp3")
         
         # 1. Fetch live market context
-        price = await self.mt5.get_current_price(asset)
+        price = await self.ctrader.get_current_price(asset)
         
         prompt = f"""
-You are evaluating a third-party Telegram trading signal. Do NOT trust it blindly.
+You are an expert quantitative analyst filtering Telegram signals.
 Signal Type: {signal_type}
 Asset: {asset}
 Action: {action}
@@ -61,7 +73,7 @@ Reported TP2: {tp2}
 Reported TP3: {tp3}
 Ticket Modification Target: {signal.get('ticket')}
 
-Original message: "{signal.get('raw_content')}"
+Original message: "{raw_content}"
 
 Current Live Market Price for {asset}: {price if price else 'UNKNOWN'}
 
@@ -80,22 +92,13 @@ Return ONLY JSON format:
 }}
 """
         try:
-            # We bypass the complex context buildup of ATLAS for this specific focused task,
-            # using the protected internal call
-            from google import genai
-            import os
+            # Use local MLX LLM for zero-latency Apple Silicon inference
+            # Offload to thread to prevent blocking asyncio event loop
             import json
-            
-            client = genai.Client(api_key=os.getenv("GOOGLE_API_KEY"))
-            response = client.models.generate_content(
-                model="gemini-2.5-pro",
-                contents=prompt,
-                config=genai.types.GenerateContentConfig(
-                    temperature=0.2,
-                    response_mime_type="application/json"
-                )
-            )
-            data = json.loads(response.text)
+            import asyncio
+            loop = asyncio.get_running_loop()
+            response_text = await loop.run_in_executor(None, self.atlas._call_mlx, prompt)
+            data = json.loads(response_text)
             return data
         except Exception as e:
             log.error(f"Failed to analyze signal {signal['id']}: {e}")

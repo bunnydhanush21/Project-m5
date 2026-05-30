@@ -6,24 +6,26 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    platform: linux/arm64
     container_name: ai_bravo_engine
     restart: unless-stopped
     env_file: .env
     environment:
-      - BRAVO_MODE=mt5
+      - BRAVO_MODE=ctrader
     ports:
       - "8000:8000"
     volumes:
       - ./data:/app/data
     networks:
       - bravo_net
-    command: python main.py --mode mt5
+    command: python main.py --mode ctrader
 
   # ─── Next.js Dashboard Frontend ────────────────────────────────
   dashboard:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    platform: linux/arm64
     container_name: ai_bravo_dashboard
     restart: unless-stopped
     ports:

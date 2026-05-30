@@ -30,7 +30,7 @@ export function MarketsModule() {
 
   const handleExecute = async (action: 'BUY' | 'SELL', symbol: string) => {
     setExecuting(`${action}-${symbol}`);
-    // Extract pure symbol without slash for MT5
+    // Extract pure symbol without slash for cTrader
     const cleanSymbol = symbol.replace('/', '');
     await executeTrade(action, cleanSymbol, 0.1); // Default to 0.1 lot
     setExecuting(null);

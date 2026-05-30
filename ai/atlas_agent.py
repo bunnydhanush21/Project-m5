@@ -167,6 +167,9 @@ class ATLASStrategy:
             self._context_dirty = False
 
     def _validate_api_key(self):
+        if self.provider == "mlx":
+            return # Local MLX requires no API key
+
         key_map = {
             "openai": "OPENAI_API_KEY",
             "anthropic": "ANTHROPIC_API_KEY",
@@ -410,6 +413,34 @@ class ATLASStrategy:
         elif self.provider == "mlx":
             return self._call_mlx(user_prompt)
 
+    def _call_mlx(self, user_prompt: str) -> str:
+        """Native Apple Silicon Inference via MLX. Cached models for performance."""
+        import mlx.core as mx
+        from mlx_lm import load, generate
+
+        # Avoid reloading model into memory if already cached
+        if not hasattr(self, "_mlx_model_cache"):
+            self._mlx_model_cache = {}
+
+        if self._model not in self._mlx_model_cache:
+            import logging
+            logging.info(f"Loading local MLX model '{self._model}' into Unified Memory...")
+            model, tokenizer = load(self._model)
+            self._mlx_model_cache[self._model] = (model, tokenizer)
+
+        model, tokenizer = self._mlx_model_cache[self._model]
+        
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        prompt = tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True
+        )
+        
+        response = generate(model, tokenizer, prompt=prompt, max_tokens=4096, verbose=False)
+        return response
+
     def _call_openai(self, user_prompt: str) -> str:
         from openai import OpenAI
 
@@ -425,24 +456,6 @@ class ATLASStrategy:
             response_format={"type": "json_object"},
         )
         return response.choices[0].message.content
-
-    def _call_mlx(self, user_prompt: str) -> str:
-        """Native Apple Silicon Inference via MLX"""
-        import mlx.core as mx
-        from mlx_lm import load, generate
-
-        model, tokenizer = load(self._model)
-        
-        messages = [
-            {"role": "system", "content": self.system_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
-        prompt = tokenizer.apply_chat_template(
-            messages, tokenize=False, add_generation_prompt=True
-        )
-        
-        response = generate(model, tokenizer, prompt=prompt, max_tokens=4096, verbose=False)
-        return response
 
     def _call_anthropic(self, user_prompt: str) -> str:
         import anthropic
